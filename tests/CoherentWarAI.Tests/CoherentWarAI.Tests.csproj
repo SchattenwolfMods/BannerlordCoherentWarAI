@@ -24,6 +24,8 @@
     <Compile Include="..\..\src\CoherentWarAI\Logic\EngagementHysteresis.cs" Link="Logic\EngagementHysteresis.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\GarrisonPlanner.cs" Link="Logic\GarrisonPlanner.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ChokepointAnalyzer.cs" Link="Logic\ChokepointAnalyzer.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\ClaimPlanner.cs" Link="Logic\ClaimPlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\MarshalPlanner.cs" Link="Logic\MarshalPlanner.cs" />
   </ItemGroup>
 
 </Project>
