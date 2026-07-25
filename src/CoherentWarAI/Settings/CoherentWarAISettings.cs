@@ -61,6 +61,32 @@ namespace CoherentWarAI.Settings
         public float GatewaySaturation = 4f;
         public int RecruitCapMax = GarrisonPlanner.DefaultRecruitCapMax;
 
+        // Marshal doctrine - offensives are led by a few appointed lords.
+        public bool EnableMarshalDoctrine = true;
+        public int SlotsPerMarshal = MarshalPlanner.DefaultSlotsPerMarshal;
+        public int MaxMarshals = MarshalPlanner.DefaultMaxMarshals;
+        public float RulerBonus = MarshalPlanner.DefaultRulerBonus;
+
+        // Coordination between a realm's own lords.
+        public bool EnableCoordination = true;
+        public float RequiredMargin = ClaimPlanner.DefaultRequiredMargin;
+        public float SaturationSuppression = ClaimPlanner.DefaultSaturationSuppression;
+        public float NeglectBonus = ClaimPlanner.DefaultNeglectBonus;
+
+        /// <summary>Draw defending lords to the gateways rather than to the last alarm.</summary>
+        public bool EnableGatewayDefense = true;
+        public float GatewayDefenseGain = ClaimPlanner.DefaultGatewayDefenseGain;
+
+        // Diagnostics. On by default: the weights above ship as conservative
+        // starting points, and tuning them without a trace is guesswork.
+        public bool EnableLogging = true;
+
+        /// <summary>
+        /// Log every target-scoring decision. Very noisy - that path runs hundreds
+        /// of times per game hour - so only worth enabling to debug one situation.
+        /// </summary>
+        public bool VerboseScoreLogging = false;
+
         /// <summary>Active settings instance. Replaced by the MCM adapter later.</summary>
         public static CoherentWarAISettings Current { get; set; } = new CoherentWarAISettings();
     }
