@@ -62,15 +62,24 @@
       <HintPath>$(BannerlordBinPath)\TaleWorlds.ObjectSystem.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <!-- Mod Configuration Menu (MCM v5) - the in-game settings page. -->
+    <Reference Include="MCMv5">
+      <HintPath>$(McmBinPath)\MCMv5.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Behaviors\ChokepointMapBehavior.cs" />
+    <Compile Include="Behaviors\SettingsSyncBehavior.cs" />
+    <Compile Include="Settings\CoherentWarAIMcmSettings.cs" />
     <Compile Include="Behaviors\WarCoordinatorBehavior.cs" />
     <Compile Include="Behaviors\WarPostureBehavior.cs" />
     <Compile Include="Logic\ClaimPlanner.cs" />
     <Compile Include="Logic\MarshalPlanner.cs" />
+    <Compile Include="Logic\StrategicPriority.cs" />
     <Compile Include="Models\CoherentArmyManagementModel.cs" />
     <Compile Include="Diagnostics\WarAiLog.cs" />
+    <Compile Include="Diagnostics\WarAiStats.cs" />
     <Compile Include="Logic\ChokepointAnalyzer.cs" />
     <Compile Include="Logic\EngagementHysteresis.cs" />
     <Compile Include="Logic\GarrisonPlanner.cs" />
