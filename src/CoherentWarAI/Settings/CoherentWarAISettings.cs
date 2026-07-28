@@ -25,6 +25,14 @@ namespace CoherentWarAI.Settings
         public float RetentionDecayHours = EngagementHysteresis.DefaultRetentionDecayHours;
         public float CollapseRatio = EngagementHysteresis.DefaultCollapseRatio;
 
+        /// <summary>
+        /// Extra weight for the target a lord is already heading for. This is what
+        /// actually counters the dithering: measured in play, vanilla never rejects
+        /// a target outright once a lord is committed to it - lords are lured away
+        /// by something else scoring briefly higher instead.
+        /// </summary>
+        public float PursuitStickiness = EngagementHysteresis.DefaultPursuitStickiness;
+
         // Slice B-def - defense-first posture.
         public bool EnableDefensivePosture = true;
         public float AggressiveShare = PosturePlanner.DefaultAggressiveShare;
@@ -65,7 +73,15 @@ namespace CoherentWarAI.Settings
         public bool EnableEnemyFocus = true;
         public float PrimaryEnemyBoost = StrategicPriority.DefaultPrimaryEnemyBoost;
         public float SecondaryEnemyDamp = StrategicPriority.DefaultSecondaryEnemyDamp;
-        public bool EnableHoldability = true;
+        /// <summary>
+        /// Off by default. Measured over two playtests it penalised 91% of all
+        /// targets and rewarded none: a conquest target is enemy ground by
+        /// definition, so counting its enemy neighbours says almost nothing.
+        /// Judging how near a target is to our own ground is what front coherence
+        /// already does, and it does it relatively rather than absolutely - so this
+        /// mostly duplicated that while dragging every score down.
+        /// </summary>
+        public bool EnableHoldability = false;
         public float ConsolidationBonus = StrategicPriority.DefaultConsolidationBonus;
         public float SalientPenalty = StrategicPriority.DefaultSalientPenalty;
 
@@ -92,6 +108,16 @@ namespace CoherentWarAI.Settings
         /// <summary>Draw defending lords to the gateways rather than to the last alarm.</summary>
         public bool EnableGatewayDefense = true;
         public float GatewayDefenseGain = ClaimPlanner.DefaultGatewayDefenseGain;
+
+        // Bandit hunting - idle defenders police the realm.
+        public bool EnableBanditHunting = true;
+        public float BanditMaxThreatRatio = BanditHuntPlanner.DefaultMaxThreatRatio;
+        public float BanditRequiredSuperiority = BanditHuntPlanner.DefaultRequiredSuperiority;
+        public float BanditRequiredAdvantage = BanditHuntPlanner.DefaultRequiredHunterAdvantage;
+        public float BanditHuntCommitmentHours = BanditHuntPlanner.DefaultHuntCommitmentHours;
+
+        /// <summary>How far afield a hunter looks, as a multiple of the map's settlement spacing.</summary>
+        public float BanditSearchRadiusFactor = 1f;
 
         // Diagnostics. On by default: the weights above ship as conservative
         // starting points, and tuning them without a trace is guesswork.
