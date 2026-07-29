@@ -4,6 +4,7 @@ using CoherentWarAI.Logic;
 using CoherentWarAI.Settings;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.GameComponents;
+using TaleWorlds.CampaignSystem.Map;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 
@@ -51,66 +52,13 @@ namespace CoherentWarAI.Models
                 return baseScore;
             }
 
-            // Each weight is gated by its own setting. They must not be nested
-            // inside one another: the settings page presents them as independent
-            // switches, so turning one off has to leave the others working.
-            bool needDefenderEstimate = settings.EnableTargetDeGreed || settings.EnableCoordination;
-            float defenderStrength = needDefenderEstimate ? EstimateDefenderStrength(targetSettlement) : 0f;
+            WeightToggles toggles = BuildToggles(settings, targetSettlement, mobileParty);
+            ScoreInputs inputs = GatherInputs(targetSettlement, mobileParty, ourStrength, toggles, settings);
+            ScoreWeights weights = ScoreComposer.Compose(inputs, toggles, BuildTuning(settings));
 
-            float wOverkill = 1f;
-            float wFront = 1f;
-            if (settings.EnableTargetDeGreed)
-            {
-                wOverkill = TargetWeights.Overkill(ourStrength, defenderStrength, settings.OverkillOnset, settings.OverkillMinFactor, settings.OverkillSpan);
+            RecordDiagnostics(weights, inputs, toggles, ourStrength);
 
-                CountFrontNeighbors(targetSettlement, mobileParty, out int ownedByUs, out int notOwnedByTarget);
-                wFront = TargetWeights.FrontCoherence(ownedByUs, notOwnedByTarget, settings.FrontFloor, settings.FrontGain);
-            }
-
-            // What the rest of our realm is already sending here. Vanilla has no
-            // such term at all, which is why every lord picks the same fief.
-            //
-            // Only applies to lords who would be *arriving*: someone already
-            // committed here is not joining a pile, and damping him because an ally
-            // turned up too would undercut a siege he is already prosecuting.
-            float wCoord = 1f;
-            if (settings.EnableCoordination
-                && WarCoordinatorBehavior.GetCommittedTarget(mobileParty) != targetSettlement)
-            {
-                float committed = WarCoordinatorBehavior.GetCommittedStrengthExcluding(targetSettlement, mobileParty);
-                float required = ClaimPlanner.RequiredStrength(defenderStrength, settings.RequiredMargin);
-                wCoord = ClaimPlanner.SaturationBias(committed, required, settings.SaturationSuppression, settings.NeglectBonus);
-            }
-
-            // Which war to press, and whether this conquest would round off our
-            // border or stick out into theirs.
-            float wStrategy = StrategicWeight(targetSettlement, mobileParty, settings);
-
-            // Four mild nudges compound. Defending and patrolling are scored by
-            // paths we do not touch, so an over-damped attack would not merely rank
-            // lower - it would lose to standing around. Floor the combination.
-            // Sticking with what this lord already set out to do.
-            //
-            // Measured across a campaign: vanilla never once rejected a target a
-            // lord was already pursuing, so waiting for a target to become
-            // impossible - the original approach - could never fire. The dithering
-            // at the gates is relative, not absolute: a lord is lured away because
-            // something else briefly scores higher, not because his own target
-            // became unreachable. So the pull has to be on the target he already
-            // has. Vanilla applies a mild stickiness of its own; this deepens it.
-            float wCommitment = 1f;
-            if (settings.EnableCommitmentHysteresis && IsPursuing(mobileParty, targetSettlement))
-            {
-                wCommitment = settings.PursuitStickiness;
-                WarAiStats.RecordPursuitHeld();
-            }
-
-            float raw = wOverkill * wFront * wCoord * wStrategy * wCommitment;
-            float combined = StrategicPriority.ApplyWeightFloor(raw, settings.MinimumWeightFloor);
-
-            WarAiStats.RecordScore(wOverkill, wFront, wCoord, wStrategy, combined > raw);
-
-            float score = baseScore * combined;
+            float score = baseScore * weights.Combined;
 
             // Off by default: this runs hundreds of times per game hour.
             if (WarAiLog.VerboseScoring)
@@ -118,7 +66,7 @@ namespace CoherentWarAI.Models
                 WarAiLog.Write("Score", string.Format(
                     "{0} -> {1} ({2}): vanilla {3:F1} x overkill {4:F2} x front {5:F2} x coord {6:F2} x strategy {7:F2} = {8:F1}",
                     mobileParty.LeaderHero?.Name, targetSettlement.Name, missionType,
-                    baseScore, wOverkill, wFront, wCoord, wStrategy, score));
+                    baseScore, weights.Overkill, weights.Front, weights.Coordination, weights.Strategy, score));
             }
 
             // Remember the assessment of the target this lord is actually pursuing.
@@ -196,49 +144,139 @@ namespace CoherentWarAI.Models
         }
 
         /// <summary>
-        /// Combines the realm-level judgements about a target: which war it belongs
-        /// to, and what taking it would do to our border.
+        /// Which weights apply to this call. Settings decide, but so does whether
+        /// the data a weight needs exists at all - a weight with nothing to work
+        /// from is switched off here rather than defended against later.
         /// </summary>
-        private static float StrategicWeight(Settlement targetSettlement, MobileParty mobileParty, CoherentWarAISettings settings)
+        private static WeightToggles BuildToggles(CoherentWarAISettings settings, Settlement targetSettlement, MobileParty mobileParty)
         {
-            float weight = 1f;
-            IFaction ourFaction = mobileParty.MapFaction;
-            IFaction targetFaction = targetSettlement.MapFaction;
+            bool factionsKnown = mobileParty.MapFaction != null && targetSettlement.MapFaction != null;
 
-            if (settings.EnableEnemyFocus && ourFaction != null && targetFaction != null)
+            return new WeightToggles
             {
-                // Vanilla records a per-war priority but only ever applies it when
-                // the party's faction leader is the player, leaving AI realms with
-                // no notion of a prioritised war. This guard is exactly vanilla's
-                // own gate, so the player's kingdom keeps vanilla behaviour and the
-                // term is never counted twice.
-                int behaviorPriority = 0;
+                CountNearbyDefenders = settings.CountNearbyDefenders,
+                DeGreedTargets = settings.EnableTargetDeGreed,
+                Coordination = settings.EnableCoordination,
+                EnemyFocus = settings.EnableEnemyFocus && factionsKnown,
+                Holdability = settings.EnableHoldability && mobileParty.MapFaction != null,
+                CommitmentStickiness = settings.EnableCommitmentHysteresis
+            };
+        }
+
+        /// <summary>
+        /// Reads from the game only what the enabled weights actually need. Each
+        /// gather is guarded by the toggles' own derived properties, so a weight
+        /// cannot end up reading a value nobody computed.
+        /// </summary>
+        private static ScoreInputs GatherInputs(Settlement targetSettlement, MobileParty mobileParty, float ourStrength, WeightToggles toggles, CoherentWarAISettings settings)
+        {
+            ScoreInputs inputs = new ScoreInputs { AttackerStrength = ourStrength };
+
+            if (toggles.NeedsDefenderStrength)
+            {
+                inputs.DefenderStrength = EstimateDefenderStrength(targetSettlement);
+            }
+
+            if (toggles.CountNearbyDefenders)
+            {
+                inputs.AvailableDefence = EstimateAvailableDefence(targetSettlement, mobileParty, inputs.DefenderStrength);
+            }
+
+            if (toggles.NeedsFrontNeighbours)
+            {
+                CountFrontNeighbors(targetSettlement, mobileParty, out int ownedByUs, out int notOwnedByTarget);
+                inputs.FrontOwnedByUs = ownedByUs;
+                inputs.FrontNotOwnedByTarget = notOwnedByTarget;
+            }
+
+            if (toggles.NeedsPursuitState)
+            {
+                inputs.IsPursuingTarget = WarCoordinatorBehavior.GetCommittedTarget(mobileParty) == targetSettlement
+                    || IsPursuing(mobileParty, targetSettlement);
+            }
+
+            if (toggles.Coordination)
+            {
+                inputs.CommittedStrength = WarCoordinatorBehavior.GetCommittedStrengthExcluding(targetSettlement, mobileParty);
+            }
+
+            if (toggles.EnemyFocus)
+            {
+                IFaction ourFaction = mobileParty.MapFaction;
+                IFaction targetFaction = targetSettlement.MapFaction;
+                inputs.IsPrimaryEnemy = WarCoordinatorBehavior.IsPrimaryEnemy(ourFaction, targetFaction);
+
+                // Vanilla records a per-war priority but only applies it when the
+                // party's faction leader is the player. This guard is exactly
+                // vanilla's own gate, so the player's kingdom keeps vanilla
+                // behaviour and the term is never counted twice.
                 if (ourFaction.Leader != Hero.MainHero)
                 {
                     StanceLink stance = ourFaction.GetStanceWith(targetFaction);
                     if (stance != null)
                     {
-                        behaviorPriority = stance.BehaviorPriority;
+                        inputs.StancePriority = stance.BehaviorPriority;
                     }
                 }
-
-                weight *= StrategicPriority.CombinedWarFocus(
-                    behaviorPriority,
-                    WarCoordinatorBehavior.IsPrimaryEnemy(ourFaction, targetFaction),
-                    settings.PrimaryEnemyBoost, settings.SecondaryEnemyDamp);
             }
 
-            if (settings.EnableHoldability && ourFaction != null)
+            if (toggles.NeedsHoldabilityNeighbours)
             {
-                CountHoldabilityNeighbors(targetSettlement, ourFaction, out int wouldBeOurs, out int wouldStayForeign);
-                float holdability = StrategicPriority.HoldabilityBias(
-                    wouldBeOurs, wouldStayForeign,
-                    settings.ConsolidationBonus, settings.SalientPenalty);
-                WarAiStats.RecordHoldability(holdability);
-                weight *= holdability;
+                CountHoldabilityNeighbors(targetSettlement, mobileParty.MapFaction,
+                    out int wouldBeOurs, out int wouldStayForeign);
+                inputs.HoldabilityFriendlyNeighbours = wouldBeOurs;
+                inputs.HoldabilityHostileNeighbours = wouldStayForeign;
             }
 
-            return weight;
+            return inputs;
+        }
+
+        /// <summary>
+        /// Tuning values as the composer wants them. The overkill onset is resolved
+        /// here because it depends on what the campaign has looked like so far.
+        /// </summary>
+        private static ScoreTuning BuildTuning(CoherentWarAISettings settings)
+        {
+            return new ScoreTuning
+            {
+                OverkillOnset = TargetWeights.AdaptiveOnset(settings.OverkillOnset, WarAiStats.TypicalStrengthRatio),
+                OverkillMinFactor = settings.OverkillMinFactor,
+                OverkillSpan = settings.OverkillSpan,
+                FrontFloor = settings.FrontFloor,
+                FrontGain = settings.FrontGain,
+                RequiredMargin = settings.RequiredMargin,
+                SaturationSuppression = settings.SaturationSuppression,
+                NeglectBonus = settings.NeglectBonus,
+                PrimaryEnemyBoost = settings.PrimaryEnemyBoost,
+                SecondaryEnemyDamp = settings.SecondaryEnemyDamp,
+                ConsolidationBonus = settings.ConsolidationBonus,
+                SalientPenalty = settings.SalientPenalty,
+                PursuitStickiness = settings.PursuitStickiness,
+                MinimumWeightFloor = settings.MinimumWeightFloor
+            };
+        }
+
+        private static void RecordDiagnostics(ScoreWeights weights, ScoreInputs inputs, WeightToggles toggles, float ourStrength)
+        {
+            if (toggles.CountNearbyDefenders && weights.Visibility < 1f)
+            {
+                WarAiStats.RecordDefenceCorrection();
+            }
+            if (toggles.DeGreedTargets)
+            {
+                WarAiStats.ObserveStrengthRatio(ourStrength, inputs.DefenderStrength);
+            }
+            if (toggles.Holdability)
+            {
+                WarAiStats.RecordHoldability(weights.HoldabilityBias);
+            }
+            if (toggles.CommitmentStickiness && inputs.IsPursuingTarget)
+            {
+                WarAiStats.RecordPursuitHeld();
+            }
+
+            WarAiStats.RecordScore(weights.Overkill, weights.Front, weights.Coordination,
+                weights.Strategy, weights.WasFloored);
         }
 
         /// <summary>
@@ -333,8 +371,32 @@ namespace CoherentWarAI.Models
             }
             else
             {
-                CountFrontNeighbors(settlement, mobileParty, out int ownedByUs, out int notOwnedByUs);
-                gateway = GarrisonPlanner.ChokepointScore(notOwnedByUs, ownedByUs, settings.ChokepointSaturation);
+                // Counted here rather than via CountFrontNeighbors: that one is
+                // written for rating an ENEMY settlement, so it only counts
+                // neighbours not belonging to the target's faction. This settlement
+                // is ours, which means that filter excludes precisely our own
+                // neighbours - it would return zero every time and the fallback
+                // would silently do nothing.
+                int foreign = 0;
+                int friendly = 0;
+                foreach (Settlement neighbor in SettlementNeighbors.Of(settlement))
+                {
+                    IFaction neighborFaction = neighbor.MapFaction;
+                    if (neighborFaction == null)
+                    {
+                        continue;
+                    }
+                    if (neighborFaction == settlement.MapFaction)
+                    {
+                        friendly++;
+                    }
+                    else
+                    {
+                        foreign++;
+                    }
+                }
+
+                gateway = GarrisonPlanner.ChokepointScore(foreign, friendly, settings.ChokepointSaturation);
             }
 
             if (gateway <= 0f)
@@ -347,10 +409,77 @@ namespace CoherentWarAI.Models
         }
 
         /// <summary>
-        /// Local defender strength estimate (garrison + militia + aggressive lord
-        /// parties present at the settlement), mirroring how vanilla sizes a target's
+        /// Local defender strength estimate: garrison, militia, and lord parties of
+        /// the owning faction present at the settlement.
+        ///
+        /// Close to vanilla's own figure but not identical - vanilla counts any
+        /// aggressive party present regardless of allegiance, which credits a target
+        /// with allied visitors and passing third parties. This counts only who
         /// defenders. Used to decide when extra attacker strength is pure overkill.
         /// </summary>
+        /// <summary>
+        /// Everyone who could realistically fight for this settlement - those inside
+        /// it and any friendly force close enough to intervene - counted at full
+        /// weight, including the player.
+        ///
+        /// Vanilla counts only who is inside, and discounts the player even then.
+        /// A lord standing outside the gate is no less able to defend the place, so
+        /// leaving him out is what makes an attacker's judgement lurch when the
+        /// player rides in or out.
+        /// </summary>
+        private static float EstimateAvailableDefence(Settlement targetSettlement, MobileParty scoringParty, float countedInside)
+        {
+            IFaction defenderFaction = targetSettlement.MapFaction;
+            if (defenderFaction == null)
+            {
+                return countedInside;
+            }
+
+            // Close enough to reach the walls before an assault is decided.
+            float radius = Campaign.Current.Models.EncounterModel.GetEncounterJoiningRadius * 3f;
+            if (radius <= 0f)
+            {
+                return countedInside;
+            }
+
+            // Skip the spatial query for targets this lord could not reach soon
+            // anyway - vanilla gates its own relief search the same way, and without
+            // it every candidate settlement triggers a scan on the hot path.
+            float reach = Campaign.Current.GetAverageDistanceBetweenClosestTwoTownsWithNavigationType(
+                MobileParty.NavigationType.All) * 3f;
+            if (reach > 0f && targetSettlement.Position.Distance(scoringParty.Position) > reach)
+            {
+                return countedInside;
+            }
+
+            float nearby = 0f;
+            LocatableSearchData<MobileParty> data = MobileParty.StartFindingLocatablesAroundPosition(
+                targetSettlement.GatePosition.ToVec2(), radius);
+
+            for (MobileParty party = MobileParty.FindNextLocatable(ref data);
+                 party != null;
+                 party = MobileParty.FindNextLocatable(ref data))
+            {
+                // Those inside are already counted; garrison and militia cannot leave.
+                if (party?.Party == null || party.CurrentSettlement == targetSettlement)
+                {
+                    continue;
+                }
+                if (party.IsGarrison || party.IsMilitia || party.IsCaravan || party.IsVillager)
+                {
+                    continue;
+                }
+                if (party.MapFaction != defenderFaction || party.Aggressiveness <= 0.01f)
+                {
+                    continue;
+                }
+
+                nearby += party.Party.EstimatedStrength;
+            }
+
+            return countedInside + nearby;
+        }
+
         private static float EstimateDefenderStrength(Settlement targetSettlement)
         {
             float total = 0f;

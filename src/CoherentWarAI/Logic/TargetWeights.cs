@@ -24,6 +24,41 @@ namespace CoherentWarAI.Logic
         public const float MinDefenderStrength = 100f;
 
         /// <summary>
+        /// Corrects for who vanilla leaves out when rating a settlement's defenders.
+        ///
+        /// Two omissions matter. Vanilla counts the garrison and whoever is standing
+        /// *inside* the walls, but a relieving force a few hours away is just as real
+        /// - it will be there before the siege is decided. And the player is
+        /// deliberately discounted: their own party counts half, less again while
+        /// they are inside.
+        ///
+        /// Together those produce the behaviour players notice: an enemy lord's
+        /// arithmetic lurches every time the player rides through a gate, though
+        /// nothing about the defence actually changed. Standing outside a castle
+        /// invites an attack that standing inside would have deterred - the same
+        /// force, counted differently. Judging by who could actually fight makes the
+        /// decision stable for an honest reason rather than a hysteresis papering
+        /// over an unstable one.
+        ///
+        /// A target's score moves inversely with how strong its defenders look, so
+        /// the correction is what vanilla saw over what is really available. Capped
+        /// at 1: this only ever makes a defended target less inviting.
+        /// </summary>
+        /// <param name="asVanillaCountedThem">Defending strength as vanilla scored it.</param>
+        /// <param name="allWhoCouldDefend">Everyone able to fight for the settlement, at full weight.</param>
+        public static float DefenderVisibilityCorrection(float asVanillaCountedThem, float allWhoCouldDefend)
+        {
+            float seen = Math.Max(MinDefenderStrength, asVanillaCountedThem);
+            float real = Math.Max(MinDefenderStrength, allWhoCouldDefend);
+
+            if (real <= seen)
+            {
+                return 1f;
+            }
+            return seen / real;
+        }
+
+        /// <summary>
         /// W_overkill - flattens the vanilla "ourStrength / defenderStrength" reward
         /// once the attacker is already strong enough, so overkill stops raising the
         /// score and value/coherence decide the target instead of "who is weakest".
@@ -41,11 +76,32 @@ namespace CoherentWarAI.Logic
                 return 1f;
             }
             float t = (r - onset) / span;
-            if (t >= 1f)
-            {
-                return minFactor;
-            }
-            return 1f + (minFactor - 1f) * t;
+            float result = t >= 1f ? minFactor : 1f + (minFactor - 1f) * t;
+
+            // Clamped like its sibling weights: these values come from settings, and
+            // a weight is a multiplier onto a score, never a way to negate one.
+            return result < 0f ? 0f : result;
+        }
+
+        /// <summary>
+        /// Where "overwhelming" starts, given how lopsided fights typically are at
+        /// this point in the campaign.
+        ///
+        /// A fixed threshold ages badly. Field armies grow far faster than garrisons
+        /// over a long campaign, so a ratio that marked real overkill in the first
+        /// year becomes ordinary later: measured after twenty-two years, the damping
+        /// fired on 80% of all targets, at which point it is a constant rather than
+        /// a signal. Tracking what the odds actually look like keeps the threshold
+        /// meaning the same thing throughout.
+        ///
+        /// Never drops below the configured value, so early-campaign behaviour is
+        /// unchanged and this can only ever make the weight more selective.
+        /// </summary>
+        /// <param name="configuredOnset">The onset from settings.</param>
+        /// <param name="typicalRatio">Recently observed typical attacker/defender ratio.</param>
+        public static float AdaptiveOnset(float configuredOnset, float typicalRatio)
+        {
+            return typicalRatio > configuredOnset ? typicalRatio : configuredOnset;
         }
 
         /// <summary>
@@ -71,7 +127,8 @@ namespace CoherentWarAI.Logic
             {
                 ownShare = 1f;
             }
-            return frontFloor + frontGain * ownShare;
+            float result = frontFloor + frontGain * ownShare;
+            return result < 0f ? 0f : result;
         }
     }
 }
