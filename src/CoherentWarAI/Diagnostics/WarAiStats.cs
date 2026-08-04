@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using TaleWorlds.CampaignSystem;
+
 namespace CoherentWarAI.Diagnostics
 {
     /// <summary>
@@ -42,6 +45,13 @@ namespace CoherentWarAI.Diagnostics
         private static int _rejectedOddsTooBad;
         private static int _pursuitHeld;
         private static int _defenceCorrected;
+        private static int _activeSightings;
+        private static int _settlementsWarned;
+        private static int _exposureExploited;
+        private static float _exposureSum;
+        private static int _knowledgeJudged;
+        private static int _knowledgeDamped;
+        private static float _knowledgeSum;
 
         /// <summary>Records one offensive target evaluation and what each weight did to it.</summary>
         public static void RecordScore(float overkill, float front, float coord, float strategy, bool floored)
@@ -141,9 +151,35 @@ namespace CoherentWarAI.Diagnostics
         /// meaning the same thing as a campaign ages. Field armies outgrow garrisons
         /// over decades, so a fixed threshold slowly turns into a constant.
         /// </summary>
-        public static float TypicalStrengthRatio { get; private set; } = DefaultTypicalRatio;
-
         private const float DefaultTypicalRatio = 1.5f;
+
+        /// <summary>
+        /// Learned per realm, not globally. A dominant kingdom whose fights are
+        /// routinely lopsided would otherwise drag the threshold up for a small
+        /// faction that never enjoys those odds, so the weak realm would stop
+        /// damping attacks it should still be cautious about - and the reverse for
+        /// a struggling one. Every other piece of this mod reasons per realm; this
+        /// was the exception.
+        /// </summary>
+        private static readonly Dictionary<IFaction, RatioAccumulator> Ratios
+            = new Dictionary<IFaction, RatioAccumulator>();
+
+        private class RatioAccumulator
+        {
+            public float Typical = DefaultTypicalRatio;
+            public float Sum;
+            public int Count;
+        }
+
+        /// <summary>Typical odds this realm has been seeing lately.</summary>
+        public static float TypicalRatioFor(IFaction faction)
+        {
+            if (faction == null)
+            {
+                return DefaultTypicalRatio;
+            }
+            return Ratios.TryGetValue(faction, out RatioAccumulator acc) ? acc.Typical : DefaultTypicalRatio;
+        }
 
         /// <summary>
         /// Forgets what was learned from a previous campaign. The ratio feeds the
@@ -153,23 +189,25 @@ namespace CoherentWarAI.Diagnostics
         /// </summary>
         public static void ResetForNewCampaign()
         {
-            TypicalStrengthRatio = DefaultTypicalRatio;
-            _ratioSum = 0f;
-            _ratioCount = 0;
+            Ratios.Clear();
         }
 
-        private static float _ratioSum;
-        private static int _ratioCount;
-
-        /// <summary>Feeds one observation into the running average.</summary>
-        public static void ObserveStrengthRatio(float ourStrength, float defenderStrength)
+        /// <summary>Feeds one observation into that realm's running average.</summary>
+        public static void ObserveStrengthRatio(IFaction faction, float ourStrength, float defenderStrength)
         {
-            if (ourStrength <= 0f || defenderStrength <= 0f)
+            if (faction == null || ourStrength <= 0f || defenderStrength <= 0f)
             {
                 return;
             }
-            _ratioSum += ourStrength / defenderStrength;
-            _ratioCount++;
+
+            if (!Ratios.TryGetValue(faction, out RatioAccumulator acc))
+            {
+                acc = new RatioAccumulator();
+                Ratios[faction] = acc;
+            }
+
+            acc.Sum += ourStrength / defenderStrength;
+            acc.Count++;
         }
 
         public static void RecordDefenceCorrection()
@@ -180,6 +218,38 @@ namespace CoherentWarAI.Diagnostics
         public static void RecordPursuitHeld()
         {
             _pursuitHeld++;
+        }
+
+        /// <summary>Records that a target looked better because its owner was busy elsewhere.</summary>
+        public static void RecordExposure(float exposure)
+        {
+            if (exposure > 1.001f)
+            {
+                _exposureExploited++;
+                _exposureSum += exposure;
+            }
+        }
+
+        /// <summary>
+        /// Records how confidently a target could be judged. Counted separately from
+        /// how many were damped: if nearly every target is fully known, the weight is
+        /// doing nothing and the sighting radius is the thing to look at, not this.
+        /// </summary>
+        public static void RecordKnowledge(float knowledge)
+        {
+            _knowledgeJudged++;
+            _knowledgeSum += knowledge;
+
+            if (knowledge < 0.999f)
+            {
+                _knowledgeDamped++;
+            }
+        }
+
+        public static void RecordSightings(int active, int settlementsWarned)
+        {
+            _activeSightings = active;
+            _settlementsWarned = settlementsWarned;
         }
 
         public static void RecordBanditHunts(int count)
@@ -237,9 +307,36 @@ namespace CoherentWarAI.Diagnostics
                 "idle defenders sent after bandits: {0}", _banditHunts));
 
             WarAiLog.Write("Effect", string.Format(
-                "defenders vanilla overlooked (nearby relief, player at full weight): {0} targets ({1:P0}); "
-                + "typical odds {2:F2}, so overkill now measured from {3:F2}",
-                _defenceCorrected, Share(_defenceCorrected), TypicalStrengthRatio, TypicalStrengthRatio));
+                "enemy forces under report: {0}, settlements that have had word: {1}",
+                _activeSightings, _settlementsWarned));
+
+            WarAiLog.Write("Effect", string.Format(
+                "defenders vanilla overlooked (nearby relief, player at full weight): {0} targets ({1:P0})",
+                _defenceCorrected, Share(_defenceCorrected)));
+
+            WarAiLog.Write("Effect", string.Format(
+                "targets made more tempting by a distracted owner: {0} ({1:P0}), averaging x{2:F2}",
+                _exposureExploited, Share(_exposureExploited), Average(_exposureSum, _exposureExploited)));
+
+            // Both numbers matter: all-damped means the realm is blind and every
+            // attack is being discouraged equally, which is no discrimination at all.
+            WarAiLog.Write("Effect", string.Format(
+                "targets judged on what was known: {0}, of which {1} were less than certain ({2:P0}); average confidence x{3:F2}",
+                _knowledgeJudged, _knowledgeDamped,
+                _knowledgeJudged > 0 ? (float)_knowledgeDamped / _knowledgeJudged : 0f,
+                Average(_knowledgeSum, _knowledgeJudged)));
+
+            // Per realm, since a dominant kingdom and a struggling one see quite
+            // different odds and each should judge overkill by its own experience.
+            foreach (KeyValuePair<IFaction, RatioAccumulator> pair in Ratios)
+            {
+                if (pair.Key != null && pair.Value.Typical > DefaultTypicalRatio * 1.1f)
+                {
+                    WarAiLog.Write("Effect", string.Format(
+                        "  {0} typically fights at {1:F2}:1, so overkill is measured from there",
+                        pair.Key.Name, pair.Value.Typical));
+                }
+            }
 
             // Where the hysteresis path breaks: each number is a stage, so the drop
             // between two of them is the answer.
@@ -254,6 +351,12 @@ namespace CoherentWarAI.Diagnostics
         private static float Share(int count)
         {
             return _scored > 0 ? (float)count / _scored : 0f;
+        }
+
+        /// <summary>Mean weight over the cases it applied to; 1 (neutral) when there were none.</summary>
+        private static float Average(float sum, int count)
+        {
+            return count > 0 ? sum / count : 1f;
         }
 
         private static void Reset()
@@ -280,16 +383,27 @@ namespace CoherentWarAI.Diagnostics
             _rejectedOddsTooBad = 0;
             _pursuitHeld = 0;
             _defenceCorrected = 0;
+            _exposureExploited = 0;
+            _exposureSum = 0f;
+            _knowledgeJudged = 0;
+            _knowledgeDamped = 0;
+            _knowledgeSum = 0f;
 
-            // Carry the observed odds forward as the new baseline, so the threshold
-            // tracks the campaign rather than resetting each day.
-            if (_ratioCount > 0)
+            // Carry each realm's observed odds forward as its new baseline, so the
+            // threshold tracks the campaign rather than resetting each day.
+            foreach (KeyValuePair<IFaction, RatioAccumulator> pair in Ratios)
             {
-                float observed = _ratioSum / _ratioCount;
+                RatioAccumulator acc = pair.Value;
+                if (acc.Count <= 0)
+                {
+                    continue;
+                }
+
+                float observed = acc.Sum / acc.Count;
                 // Smooth it: one unusual day should nudge the baseline, not redefine it.
-                TypicalStrengthRatio = TypicalStrengthRatio * 0.8f + observed * 0.2f;
-                _ratioSum = 0f;
-                _ratioCount = 0;
+                acc.Typical = acc.Typical * 0.8f + observed * 0.2f;
+                acc.Sum = 0f;
+                acc.Count = 0;
             }
         }
     }

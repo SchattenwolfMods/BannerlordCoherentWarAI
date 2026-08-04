@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Logic;
 using CoherentWarAI.Settings;
@@ -30,6 +30,24 @@ namespace CoherentWarAI.Behaviors
             = new Dictionary<Settlement, Dictionary<IFaction, float>>();
 
         private static Dictionary<IFaction, IFaction> _primaryEnemies = new Dictionary<IFaction, IFaction>();
+
+        /// <summary>
+        /// Whether this party is committed to something it cannot simply walk away
+        /// from. Vanilla counts any nearby force as an available defender; a party
+        /// holding a siege line or locked in a battle is not one.
+        /// </summary>
+        public static bool IsTiedDown(MobileParty party)
+        {
+            if (party == null)
+            {
+                return false;
+            }
+            return party.MapEvent != null
+                || party.BesiegedSettlement != null
+                || (party.SiegeEvent != null && party.CurrentSettlement == null);
+        }
+
+
 
         public override void RegisterEvents()
         {
@@ -276,3 +294,4 @@ namespace CoherentWarAI.Behaviors
         }
     }
 }
+

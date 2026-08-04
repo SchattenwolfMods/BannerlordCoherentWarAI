@@ -124,6 +124,70 @@ namespace CoherentWarAI.Settings
         public bool EnableGatewayDefense = true;
         public float GatewayDefenseGain = ClaimPlanner.DefaultGatewayDefenseGain;
 
+        // Strike where the enemy cannot answer.
+        //
+        // Requires the sighting network, and genuinely so rather than by accident:
+        // this acts on what a realm's scouts have reported about enemy forces being
+        // committed elsewhere. Without reports there is nothing to act on, and
+        // reading the enemy's true commitment instead would hand back the very
+        // omniscience the sighting network exists to remove.
+        public bool EnableDistractionExploit = true;
+        public float DistractionOnset = ForceCommitment.DefaultDistractionOnset;
+        public float DistractionExposureBonus = ForceCommitment.DefaultExposureBonus;
+
+        // Sighting network - word of an enemy force travels between lords.
+        public bool EnableSightingNetwork = true;
+        public float SightingRelaySpeed = SightingNetwork.DefaultRelaySpeed;
+        public float SightingLifetimeHours = SightingNetwork.DefaultSightingLifetimeHours;
+        public float SightingSpotRadiusFactor = SightingNetwork.DefaultSpotRadiusFactor;
+
+        /// <summary>How far a reported force is treated as able to strike.</summary>
+        public float SightingReachFactor = 2f;
+
+        /// <summary>Below this, a force is a passing lord rather than an invasion.</summary>
+        public float SightingMinimumStrength = 150f;
+
+        /// <summary>Reported threat considered ordinary, against which urgency is judged.</summary>
+        public float SightingTypicalThreat = 400f;
+
+        /// <summary>Most that reports may raise a settlement's defensive pull.</summary>
+        public float SightingMaxUrgency = 1.5f;
+
+        /// <summary>
+        /// Let a party's scout decide how far it sees and how much its reports are
+        /// worth. Off means every party observes equally well, which is what vanilla
+        /// effectively does for the AI.
+        /// </summary>
+        public bool EnableScoutSkill = true;
+        public float ScoutingReachBonus = ScoutingQuality.DefaultReachBonus;
+        public float ScoutingMinimumConfidence = ScoutingQuality.DefaultMinimumConfidence;
+
+        /// <summary>
+        /// Act on what is known. The AI cannot be stopped from seeing the map -
+        /// vanilla's own loops read it directly - but this stops it marching
+        /// confidently on a castle nobody has laid eyes on. Requires the sighting
+        /// network for the same genuine reason as the distraction weight.
+        /// </summary>
+        public bool EnableKnowledgeWeight = true;
+
+        /// <summary>
+        /// How long a look at a settlement stays worth acting on. Ten days: long
+        /// enough that a realm does not forget its neighbours between campaigns,
+        /// short enough that a year-old glance is not treated as intelligence.
+        /// </summary>
+        public float KnowledgeLifetimeHours = 240f;
+
+        /// <summary>Most that never having seen a place may reduce its appeal.</summary>
+        public float UnknownTargetPenalty = SightingNetwork.DefaultUnknownPenalty;
+
+        /// <summary>
+        /// Draw a question-mark icon over enemy settlements our kingdom has not
+        /// recently scouted - a map visualisation of the same fog-of-war state
+        /// <see cref="Logic.SightingNetwork.KnowledgeWeight"/> already scores
+        /// targets by.
+        /// </summary>
+        public bool ShowUnknownSettlementMarkers = true;
+
         // Bandit hunting - idle defenders police the realm.
         public bool EnableBanditHunting = true;
         public float BanditMaxThreatRatio = BanditHuntPlanner.DefaultMaxThreatRatio;

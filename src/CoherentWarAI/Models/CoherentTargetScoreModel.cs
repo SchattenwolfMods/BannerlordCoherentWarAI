@@ -54,9 +54,9 @@ namespace CoherentWarAI.Models
 
             WeightToggles toggles = BuildToggles(settings, targetSettlement, mobileParty);
             ScoreInputs inputs = GatherInputs(targetSettlement, mobileParty, ourStrength, toggles, settings);
-            ScoreWeights weights = ScoreComposer.Compose(inputs, toggles, BuildTuning(settings));
+            ScoreWeights weights = ScoreComposer.Compose(inputs, toggles, BuildTuning(settings, mobileParty.MapFaction));
 
-            RecordDiagnostics(weights, inputs, toggles, ourStrength);
+            RecordDiagnostics(weights, inputs, toggles, mobileParty.MapFaction, ourStrength);
 
             float score = baseScore * weights.Combined;
 
@@ -64,9 +64,15 @@ namespace CoherentWarAI.Models
             if (WarAiLog.VerboseScoring)
             {
                 WarAiLog.Write("Score", string.Format(
-                    "{0} -> {1} ({2}): vanilla {3:F1} x overkill {4:F2} x front {5:F2} x coord {6:F2} x strategy {7:F2} = {8:F1}",
+                    "{0} -> {1} ({2}): vanilla {3:F1} x overkill {4:F2} x front {5:F2} x coord {6:F2} "
+                    + "x strategy {7:F2} x exposure {8:F2} x knowledge {9:F2} (last seen {10}) = {11:F1}",
                     mobileParty.LeaderHero?.Name, targetSettlement.Name, missionType,
-                    baseScore, weights.Overkill, weights.Front, weights.Coordination, weights.Strategy, score));
+                    baseScore, weights.Overkill, weights.Front, weights.Coordination, weights.Strategy,
+                    weights.Exposure, weights.Knowledge,
+                    inputs.TargetBordersOurLand ? "borders us"
+                        : inputs.HoursSinceObserved < 0f ? "never"
+                        : string.Format("{0:F0}h ago", inputs.HoursSinceObserved),
+                    score));
             }
 
             // Remember the assessment of the target this lord is actually pursuing.
@@ -159,7 +165,15 @@ namespace CoherentWarAI.Models
                 Coordination = settings.EnableCoordination,
                 EnemyFocus = settings.EnableEnemyFocus && factionsKnown,
                 Holdability = settings.EnableHoldability && mobileParty.MapFaction != null,
-                CommitmentStickiness = settings.EnableCommitmentHysteresis
+                CommitmentStickiness = settings.EnableCommitmentHysteresis,
+                ExploitDistraction = settings.EnableDistractionExploit
+                    && settings.EnableSightingNetwork
+                    && factionsKnown,
+                // Same genuine dependency as above: without scouting there is no
+                // notion of what a realm has or has not seen.
+                RequireKnowledge = settings.EnableKnowledgeWeight
+                    && settings.EnableSightingNetwork
+                    && factionsKnown
             };
         }
 
@@ -220,6 +234,34 @@ namespace CoherentWarAI.Models
                 }
             }
 
+            if (toggles.ExploitDistraction)
+            {
+                // Only what our own scouts have reported. Reading the enemy's true
+                // commitment would hand back exactly the omniscience the sighting
+                // network exists to remove - a realm cannot exploit an opening it
+                // has not noticed.
+                inputs.EnemyDistraction = SightingNetworkBehavior.BelievedDistraction(
+                    mobileParty.MapFaction, targetSettlement.MapFaction);
+            }
+
+            if (toggles.RequireKnowledge)
+            {
+                inputs.HoursSinceObserved = SightingNetworkBehavior.HoursSinceObserved(
+                    mobileParty.MapFaction, targetSettlement);
+
+                // A frontier is watched continuously by the people living along it,
+                // so a neighbouring fief needs no scouting party to be known.
+                IFaction ourFaction = mobileParty.MapFaction;
+                foreach (Settlement neighbor in SettlementNeighbors.Of(targetSettlement))
+                {
+                    if (neighbor.MapFaction == ourFaction)
+                    {
+                        inputs.TargetBordersOurLand = true;
+                        break;
+                    }
+                }
+            }
+
             if (toggles.NeedsHoldabilityNeighbours)
             {
                 CountHoldabilityNeighbors(targetSettlement, mobileParty.MapFaction,
@@ -235,11 +277,11 @@ namespace CoherentWarAI.Models
         /// Tuning values as the composer wants them. The overkill onset is resolved
         /// here because it depends on what the campaign has looked like so far.
         /// </summary>
-        private static ScoreTuning BuildTuning(CoherentWarAISettings settings)
+        private static ScoreTuning BuildTuning(CoherentWarAISettings settings, IFaction ourFaction)
         {
             return new ScoreTuning
             {
-                OverkillOnset = TargetWeights.AdaptiveOnset(settings.OverkillOnset, WarAiStats.TypicalStrengthRatio),
+                OverkillOnset = TargetWeights.AdaptiveOnset(settings.OverkillOnset, WarAiStats.TypicalRatioFor(ourFaction)),
                 OverkillMinFactor = settings.OverkillMinFactor,
                 OverkillSpan = settings.OverkillSpan,
                 FrontFloor = settings.FrontFloor,
@@ -252,11 +294,15 @@ namespace CoherentWarAI.Models
                 ConsolidationBonus = settings.ConsolidationBonus,
                 SalientPenalty = settings.SalientPenalty,
                 PursuitStickiness = settings.PursuitStickiness,
-                MinimumWeightFloor = settings.MinimumWeightFloor
+                MinimumWeightFloor = settings.MinimumWeightFloor,
+                DistractionOnset = settings.DistractionOnset,
+                DistractionExposureBonus = settings.DistractionExposureBonus,
+                KnowledgeLifetimeHours = settings.KnowledgeLifetimeHours,
+                UnknownPenalty = settings.UnknownTargetPenalty
             };
         }
 
-        private static void RecordDiagnostics(ScoreWeights weights, ScoreInputs inputs, WeightToggles toggles, float ourStrength)
+        private static void RecordDiagnostics(ScoreWeights weights, ScoreInputs inputs, WeightToggles toggles, IFaction ourFaction, float ourStrength)
         {
             if (toggles.CountNearbyDefenders && weights.Visibility < 1f)
             {
@@ -264,7 +310,7 @@ namespace CoherentWarAI.Models
             }
             if (toggles.DeGreedTargets)
             {
-                WarAiStats.ObserveStrengthRatio(ourStrength, inputs.DefenderStrength);
+                WarAiStats.ObserveStrengthRatio(ourFaction, ourStrength, inputs.DefenderStrength);
             }
             if (toggles.Holdability)
             {
@@ -273,6 +319,14 @@ namespace CoherentWarAI.Models
             if (toggles.CommitmentStickiness && inputs.IsPursuingTarget)
             {
                 WarAiStats.RecordPursuitHeld();
+            }
+            if (toggles.ExploitDistraction)
+            {
+                WarAiStats.RecordExposure(weights.Exposure);
+            }
+            if (toggles.RequireKnowledge)
+            {
+                WarAiStats.RecordKnowledge(weights.Knowledge);
             }
 
             WarAiStats.RecordScore(weights.Overkill, weights.Front, weights.Coordination,
@@ -399,13 +453,27 @@ namespace CoherentWarAI.Models
                 gateway = GarrisonPlanner.ChokepointScore(foreign, friendly, settings.ChokepointSaturation);
             }
 
+            // Word of an enemy force reported near here. Applied alongside the gate
+            // weighting rather than instead of it: a gate is where you stand by
+            // default, a report is where you go when something is actually coming.
+            float urgency = 1f;
+            if (settings.EnableSightingNetwork)
+            {
+                float reported = SightingNetworkBehavior.ReportedThreatAt(settlement);
+                if (reported > 0f)
+                {
+                    urgency = SightingNetwork.DefensiveUrgency(
+                        reported, settings.SightingTypicalThreat, settings.SightingMaxUrgency);
+                }
+            }
+
             if (gateway <= 0f)
             {
-                return baseScore;
+                return urgency > 1f ? baseScore * urgency : baseScore;
             }
 
             WarAiStats.RecordGatewayDefence();
-            return baseScore * ClaimPlanner.GatewayDefenseBias(gateway, settings.GatewayDefenseGain);
+            return baseScore * ClaimPlanner.GatewayDefenseBias(gateway, settings.GatewayDefenseGain) * urgency;
         }
 
         /// <summary>
@@ -470,6 +538,12 @@ namespace CoherentWarAI.Models
                     continue;
                 }
                 if (party.MapFaction != defenderFaction || party.Aggressiveness <= 0.01f)
+                {
+                    continue;
+                }
+                // Near is not the same as available: a party holding a siege line or
+                // locked in a battle cannot come to this settlement's aid.
+                if (WarCoordinatorBehavior.IsTiedDown(party))
                 {
                     continue;
                 }
