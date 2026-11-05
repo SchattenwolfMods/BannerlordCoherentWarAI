@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using CoherentWarAI.Logic;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Party;
 
 namespace CoherentWarAI.Diagnostics
 {
@@ -52,6 +54,102 @@ namespace CoherentWarAI.Diagnostics
         private static int _knowledgeJudged;
         private static int _knowledgeDamped;
         private static float _knowledgeSum;
+
+        /// <summary>
+        /// The field a write actually drives. Posture writes <c>PartyObjective</c>, while
+        /// Command/BanditHunt drive movement (<c>SetPartyAiAction.GetActionForPatrollingAroundSettlement</c> /
+        /// <c>SetMoveEngageParty</c>) - two different fields by design (SPEC SS5.2: posture
+        /// is the single writer of <c>PartyObjective</c>). The contention counter below
+        /// only flags two subsystems holding the *same* channel at once, not merely the same party.
+        /// </summary>
+        public enum WriteChannel
+        {
+            Objective,
+            Movement
+        }
+
+        /// <summary>
+        /// Which subsystems hold each party's channel - the contention counter
+        /// (AC13 / SPEC SS11.4). Two coordinators holding the same channel of the same
+        /// party at the same time is the failure mode chain of command exists to remove;
+        /// this is designed-in detection rather than hoping nobody notices lords twitching.
+        /// A subsystem that releases its hold (order dropped or expired) before another
+        /// takes the party is a sequential handoff, not contention. Releasing subsystems:
+        /// Command (order dropped, expired, cleared or reset; released on the exact party it
+        /// wrote) and BanditHunt (hunt ended, quarry lost, or yielding to a Command directive).
+        /// Posture writes a different channel and never releases.
+        /// </summary>
+        private static readonly WriteContentionLedger<MobileParty, WriteChannel> _partyWrites
+            = new WriteContentionLedger<MobileParty, WriteChannel>();
+
+        private const int MaxContentionNamed = 5;
+
+        /// <summary>
+        /// Records that <paramref name="subsystem"/> drives this party's <paramref name="channel"/>
+        /// and holds it until <see cref="ReleasePartyWrite"/>. Contention is another subsystem
+        /// writing while it is still held.
+        /// </summary>
+        public static void RecordPartyWrite(MobileParty party, string subsystem, WriteChannel channel)
+        {
+            _partyWrites.Write(party, channel, subsystem);
+        }
+
+        /// <summary>
+        /// Records that <paramref name="subsystem"/> stopped driving this party's
+        /// <paramref name="channel"/> (its order ended), so a later writer is a handoff and
+        /// not contention. No-op unless it currently holds the channel.
+        /// </summary>
+        public static void ReleasePartyWrite(MobileParty party, string subsystem, WriteChannel channel)
+        {
+            _partyWrites.Release(party, channel, subsystem);
+        }
+
+        /// <summary>
+        /// Drops today's pending per-party write records without logging them - for a
+        /// fresh campaign session, where statics that survived a previous campaign in the
+        /// same process must not leak into today's diagnostics.
+        /// </summary>
+        public static void ResetContention()
+        {
+            _partyWrites.Clear();
+        }
+
+        /// <summary>
+        /// Logs and clears today's contention, independent of whether any offensive scoring
+        /// happened. Always writes one line - also when the count is zero - because an absent
+        /// line would be indistinguishable from a counter that never ran, and the in-game
+        /// acceptance criteria (Slice 1 AC13, Slice 2a AC23) need a checkable "0".
+        /// </summary>
+        private static void FlushContention()
+        {
+            int trackedParties = _partyWrites.TrackedPartyCount;
+            List<WriteContention<MobileParty, WriteChannel>> clashes = _partyWrites.Contentions();
+            int contentions = clashes.Count;
+            List<string> named = new List<string>();
+            foreach (WriteContention<MobileParty, WriteChannel> clash in clashes)
+            {
+                if (named.Count >= MaxContentionNamed)
+                {
+                    break;
+                }
+                string who = clash.Party.LeaderHero != null ? clash.Party.LeaderHero.Name.ToString() : clash.Party.Name.ToString();
+                named.Add(string.Format("{0} ({1}, {2})", who, string.Join("+", new List<string>(clash.Writers).ToArray()), clash.Channel));
+            }
+            _partyWrites.Clear();
+
+            if (contentions > 0)
+            {
+                WarAiLog.Write("Contention", string.Format(
+                    "{0} part{1} written by more than one subsystem today: {2}",
+                    contentions, contentions == 1 ? "y" : "ies", string.Join(", ", named.ToArray())));
+            }
+            else
+            {
+                WarAiLog.Write("Contention", string.Format(
+                    "0 parties written by more than one subsystem today (tracked {0} part{1})",
+                    trackedParties, trackedParties == 1 ? "y" : "ies"));
+            }
+        }
 
         /// <summary>Records one offensive target evaluation and what each weight did to it.</summary>
         public static void RecordScore(float overkill, float front, float coord, float strategy, bool floored)
@@ -260,6 +358,11 @@ namespace CoherentWarAI.Diagnostics
         /// <summary>Writes the day's tally and starts a fresh one.</summary>
         public static void FlushDaily()
         {
+            // Independent of offensive scoring below: contention can happen on a day
+            // with zero attacks (e.g. an all-defensive realm), so it is not gated by
+            // the same "nothing to report" early return.
+            FlushContention();
+
             if (!WarAiLog.Enabled)
             {
                 Reset();
@@ -307,7 +410,7 @@ namespace CoherentWarAI.Diagnostics
                 "idle defenders sent after bandits: {0}", _banditHunts));
 
             WarAiLog.Write("Effect", string.Format(
-                "enemy forces under report: {0}, settlements that have had word: {1}",
+                "sighting reports on file (one per observer, force and hour seen): {0}, settlements that have had word: {1}",
                 _activeSightings, _settlementsWarned));
 
             WarAiLog.Write("Effect", string.Format(

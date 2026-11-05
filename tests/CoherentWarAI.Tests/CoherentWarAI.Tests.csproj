@@ -23,6 +23,7 @@
     <Compile Include="..\..\src\CoherentWarAI\Logic\PosturePlanner.cs" Link="Logic\PosturePlanner.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\EngagementHysteresis.cs" Link="Logic\EngagementHysteresis.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\GarrisonPlanner.cs" Link="Logic\GarrisonPlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\NearbyForce.cs" Link="Logic\NearbyForce.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ChokepointAnalyzer.cs" Link="Logic\ChokepointAnalyzer.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ClaimPlanner.cs" Link="Logic\ClaimPlanner.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\MarshalPlanner.cs" Link="Logic\MarshalPlanner.cs" />
@@ -31,7 +32,14 @@
     <Compile Include="..\..\src\CoherentWarAI\Logic\ScoreComposer.cs" Link="Logic\ScoreComposer.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ScoutingQuality.cs" Link="Logic\ScoutingQuality.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\SightingNetwork.cs" Link="Logic\SightingNetwork.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\SightingTally.cs" Link="Logic\SightingTally.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\BanditHuntPlanner.cs" Link="Logic\BanditHuntPlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\ChainOfCommand.cs" Link="Logic\ChainOfCommand.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\NavalPatrolPlanner.cs" Link="Logic\NavalPatrolPlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\DelegationPlanner.cs" Link="Logic\DelegationPlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\NavalPatrolDispatch.cs" Link="Logic\NavalPatrolDispatch.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\FocusDeferral.cs" Link="Logic\FocusDeferral.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\WriteContentionLedger.cs" Link="Logic\WriteContentionLedger.cs" />
   </ItemGroup>
 
 </Project>
