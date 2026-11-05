@@ -99,6 +99,7 @@
   <ItemGroup>
     <Compile Include="Behaviors\BanditHuntBehavior.cs" />
     <Compile Include="Behaviors\ChokepointMapBehavior.cs" />
+    <Compile Include="Behaviors\CommandBehavior.cs" />
     <Compile Include="Behaviors\MapMarkerBehavior.cs" />
     <Compile Include="UI\UnknownSettlementMarkerView.cs" />
     <Compile Include="UI\UnknownMarkersVM.cs" />
@@ -109,19 +110,27 @@
     <Compile Include="Behaviors\WarCoordinatorBehavior.cs" />
     <Compile Include="Behaviors\WarPostureBehavior.cs" />
     <Compile Include="Logic\ClaimPlanner.cs" />
+    <Compile Include="Logic\DelegationPlanner.cs" />
     <Compile Include="Logic\MarshalPlanner.cs" />
     <Compile Include="Behaviors\SightingNetworkBehavior.cs" />
     <Compile Include="Logic\ForceCommitment.cs" />
     <Compile Include="Logic\ScoreComposer.cs" />
     <Compile Include="Logic\ScoutingQuality.cs" />
     <Compile Include="Logic\SightingNetwork.cs" />
+    <Compile Include="Logic\SightingTally.cs" />
     <Compile Include="Logic\StrategicPriority.cs" />
+    <Compile Include="Logic\FocusDeferral.cs" />
+    <Compile Include="Logic\WriteContentionLedger.cs" />
     <Compile Include="Models\CoherentArmyManagementModel.cs" />
     <Compile Include="Diagnostics\WarAiLog.cs" />
     <Compile Include="Diagnostics\WarAiStats.cs" />
+    <Compile Include="Logic\ChainOfCommand.cs" />
     <Compile Include="Logic\ChokepointAnalyzer.cs" />
     <Compile Include="Logic\EngagementHysteresis.cs" />
+    <Compile Include="Logic\NavalPatrolDispatch.cs" />
+    <Compile Include="Logic\NavalPatrolPlanner.cs" />
     <Compile Include="Logic\GarrisonPlanner.cs" />
+    <Compile Include="Logic\NearbyForce.cs" />
     <Compile Include="Logic\PosturePlanner.cs" />
     <Compile Include="Logic\TargetWeights.cs" />
     <Compile Include="Models\CoherentGarrisonModel.cs" />
