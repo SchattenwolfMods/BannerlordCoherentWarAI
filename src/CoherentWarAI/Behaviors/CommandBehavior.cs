@@ -587,11 +587,11 @@ namespace CoherentWarAI.Behaviors
             for (int i = 0; i < candidateCount; i++)
             {
                 MobileParty candidate = navalCandidates[i];
-                // Two independent attacker signals: today's posture (only written when
-                // EnableDefensivePosture is on - vanilla never sets PartyObjective) and the
+                // Two independent attacker signals: today's posture (only assigned when
+                // EnableDefensivePosture is on - vanilla has no posture of its own) and the
                 // realm's Offense holders. The second keeps this ranking meaningful when
                 // posture is switched off, where every lord would otherwise read Neutral.
-                isAggressive[i] = candidate.Objective == MobileParty.PartyObjective.Aggressive
+                isAggressive[i] = WarPostureBehavior.GetPosture(candidate) == Posture.Aggressive
                     || HoldsDomain(candidate.LeaderHero, Domain.Offense);
                 scores[i] = CandidateScore(kingdom, candidate, settings);
             }

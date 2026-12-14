@@ -21,8 +21,11 @@
   <ItemGroup>
     <Compile Include="..\..\src\CoherentWarAI\Logic\TargetWeights.cs" Link="Logic\TargetWeights.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\PosturePlanner.cs" Link="Logic\PosturePlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\PostureScoring.cs" Link="Logic\PostureScoring.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\PostureCarryOver.cs" Link="Logic\PostureCarryOver.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\EngagementHysteresis.cs" Link="Logic\EngagementHysteresis.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\GarrisonPlanner.cs" Link="Logic\GarrisonPlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\GarrisonDrillPlanner.cs" Link="Logic\GarrisonDrillPlanner.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\NearbyForce.cs" Link="Logic\NearbyForce.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ChokepointAnalyzer.cs" Link="Logic\ChokepointAnalyzer.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ClaimPlanner.cs" Link="Logic\ClaimPlanner.cs" />
@@ -40,6 +43,7 @@
     <Compile Include="..\..\src\CoherentWarAI\Logic\NavalPatrolDispatch.cs" Link="Logic\NavalPatrolDispatch.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\FocusDeferral.cs" Link="Logic\FocusDeferral.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\WriteContentionLedger.cs" Link="Logic\WriteContentionLedger.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Diagnostics\ErrorOnceGate.cs" Link="Diagnostics\ErrorOnceGate.cs" />
   </ItemGroup>
 
 </Project>

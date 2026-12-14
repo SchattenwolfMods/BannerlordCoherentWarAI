@@ -1,4 +1,6 @@
+using System;
 using CoherentWarAI.Behaviors;
+using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Logic;
 using CoherentWarAI.Settings;
 using TaleWorlds.CampaignSystem;
@@ -39,6 +41,34 @@ namespace CoherentWarAI.Models
                 return false;
             }
 
+            // Crash guard: an exception in the doctrine must not take the campaign
+            // down. The previous model's answer stands and the cause is logged once
+            // ([Error], see WarAiLog.ErrorOnce).
+            try
+            {
+                if (DoctrineAllows(leaderParty))
+                {
+                    return true;
+                }
+            }
+            catch (Exception exception)
+            {
+                WarAiLog.ErrorOnce("ArmyManagement.CanLordCreateArmy", exception);
+                return true;
+            }
+
+            // Vetoed by doctrine: do not hand back a member list for an army that
+            // will not be raised.
+            possibleArmyMembers = null;
+            return false;
+        }
+
+        /// <summary>
+        /// Whether the marshal doctrine lets this lord raise an army the previous
+        /// model already allows.
+        /// </summary>
+        private static bool DoctrineAllows(MobileParty leaderParty)
+        {
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
             if (settings == null || !settings.EnableMarshalDoctrine)
             {
@@ -74,15 +104,7 @@ namespace CoherentWarAI.Models
             bool holdsOffense = settings.EnableChainOfCommand
                 ? CommandBehavior.HoldsDomain(leaderParty.LeaderHero, Domain.Offense)
                 : WarPostureBehavior.IsMarshal(leaderParty);
-            if (MarshalPlanner.MayRaiseArmy(holdsOffense, doctrineEnabled: true))
-            {
-                return true;
-            }
-
-            // Vetoed by doctrine: do not hand back a member list for an army that
-            // will not be raised.
-            possibleArmyMembers = null;
-            return false;
+            return MarshalPlanner.MayRaiseArmy(holdsOffense, doctrineEnabled: true);
         }
 
         // Forwarded to the previously registered model - no behaviour of our own.

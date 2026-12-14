@@ -131,23 +131,36 @@ namespace CoherentWarAI.Behaviors
         /// the map at launch, or a faction that never gains any - is deferred and
         /// gets no focus: the fallback below would simply take whichever war happens
         /// to be listed first. Only the start of a deferral is logged.
+        /// Bandit factions are never a focus (T-0150): realms are permanently at war
+        /// with them, so a realm without a war against another realm would otherwise
+        /// "concentrate" on looters. Bandits are handled by the bandit hunt.
         /// </summary>
         private void ChoosePrimaryEnemy(Kingdom kingdom, CoherentWarAISettings settings, Dictionary<IFaction, IFaction> primaryEnemies)
         {
-            if (kingdom.IsEliminated || kingdom.FactionsAtWarWith.Count == 0)
+            List<IFaction> enemies = new List<IFaction>(kingdom.FactionsAtWarWith.Count);
+            if (!kingdom.IsEliminated)
             {
+                for (int i = 0; i < kingdom.FactionsAtWarWith.Count; i++)
+                {
+                    IFaction enemy = kingdom.FactionsAtWarWith[i];
+                    if (enemy != null && !enemy.IsBanditFaction)
+                    {
+                        enemies.Add(enemy);
+                    }
+                }
+            }
+
+            if (enemies.Count == 0)
+            {
+                primaryEnemies.Remove(kingdom);
                 _focusDeferral.Update(kingdom, deferred: false);
                 return;
             }
 
-            List<float> strengths = new List<float>(kingdom.FactionsAtWarWith.Count);
-            for (int i = 0; i < kingdom.FactionsAtWarWith.Count; i++)
+            List<float> strengths = new List<float>(enemies.Count);
+            for (int i = 0; i < enemies.Count; i++)
             {
-                IFaction enemy = kingdom.FactionsAtWarWith[i];
-                if (enemy != null)
-                {
-                    strengths.Add(enemy.CurrentTotalStrength);
-                }
+                strengths.Add(enemies[i].CurrentTotalStrength);
             }
 
             if (!FocusDeferral.HasMeasurableEnemy(strengths))
@@ -163,54 +176,28 @@ namespace CoherentWarAI.Behaviors
             }
             _focusDeferral.Update(kingdom, deferred: false);
 
-            IFaction best = null;
-            float bestScore = 0f;
-            int bestContact = 0;
-            float bestStrength = 0f;
-
-            // Fallback for a realm whose wars share no land border at all -
-            // fought purely at sea, or against landless clans. Without it every
-            // one of its wars would rank secondary for want of a comparison.
-            IFaction strongestReachless = null;
-            float strongestReachlessStrength = -1f;
-
-            for (int i = 0; i < kingdom.FactionsAtWarWith.Count; i++)
+            // Shared borders are only counted once the realm has a measurable enemy:
+            // a deferred realm is rechecked hourly and needs none.
+            List<int> contacts = new List<int>(enemies.Count);
+            for (int i = 0; i < enemies.Count; i++)
             {
-                IFaction enemy = kingdom.FactionsAtWarWith[i];
-                if (enemy == null)
-                {
-                    continue;
-                }
-
-                int contact = CountSharedBorders(kingdom, enemy);
-                float strength = enemy.CurrentTotalStrength;
-                float score = StrategicPriority.PrimaryEnemyScore(strength, contact, settings.BorderWeight);
-
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = enemy;
-                    bestContact = contact;
-                    bestStrength = strength;
-                }
-                else if (score <= 0f && strength > strongestReachlessStrength)
-                {
-                    strongestReachlessStrength = strength;
-                    strongestReachless = enemy;
-                }
+                contacts.Add(CountSharedBorders(kingdom, enemies[i]));
             }
 
-            if (best == null)
-            {
-                best = strongestReachless;
-            }
+            // Strengths, enemies and contacts share one order: the filtered war list.
+            // The fallback (no war shares a land
+            // border) logs the chosen enemy's real strength and borders too (T-0150).
+            int chosen = StrategicPriority.SelectPrimaryEnemy(strengths, contacts, settings.BorderWeight);
+            IFaction best = chosen >= 0 ? enemies[chosen] : null;
+            float bestStrength = chosen >= 0 ? strengths[chosen] : 0f;
+            int bestContact = chosen >= 0 ? contacts[chosen] : 0;
 
             if (best != null)
             {
                 primaryEnemies[kingdom] = best;
                 WarAiLog.Write("Focus", string.Format(
                     "{0} concentrates on {1} (strength {2:F0}, {3} shared borders) out of {4} wars",
-                    kingdom.Name, best.Name, bestStrength, bestContact, kingdom.FactionsAtWarWith.Count));
+                    kingdom.Name, best.Name, bestStrength, bestContact, enemies.Count));
             }
         }
 

@@ -233,9 +233,10 @@ namespace CoherentWarAI.Behaviors
                 return false;
             }
 
-            // Idling or patrolling means free. Engaging does NOT: vanilla gives
-            // defensive lords a bonus for intercepting real enemy parties, which is
-            // exactly the behaviour the defence-first posture exists to produce.
+            // Idling or patrolling means free. Engaging does NOT: a defending lord
+            // intercepting real enemy parties is exactly the behaviour the
+            // defence-first posture exists to produce (game v1.4.8 even gave it a
+            // bonus; v1.5.7 dropped that with the party objective).
             // Only an engagement against bandits - ours, or one already under way -
             // counts as available.
             bool hasOwnObjective;
@@ -253,14 +254,15 @@ namespace CoherentWarAI.Behaviors
                     break;
             }
 
-            // Objectives only exist because this mod assigns them - vanilla never
-            // calls SetPartyObjective at all. With the posture feature off nobody is
-            // ever Defensive, so requiring it would make bandit hunting a switch
+            // Postures only exist because this mod assigns them - vanilla has none.
+            // With the posture feature off nobody is ever Defensive (GetPosture
+            // reads Neutral), so requiring it would make bandit hunting a switch
             // that silently does nothing. Then an unoccupied lord is simply one
-            // vanilla has given no objective.
+            // that was not released to attack.
+            Posture posture = WarPostureBehavior.GetPosture(party);
             bool countsAsDefensive = settings.EnableDefensivePosture
-                ? party.Objective == MobileParty.PartyObjective.Defensive
-                : party.Objective != MobileParty.PartyObjective.Aggressive;
+                ? posture == Posture.Defensive
+                : posture != Posture.Aggressive;
 
             return BanditHuntPlanner.LordIsAvailable(
                 countsAsDefensive,

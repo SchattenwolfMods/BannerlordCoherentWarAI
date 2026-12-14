@@ -47,6 +47,10 @@ namespace CoherentWarAI.Scenarios
                 campaign.Models.SettlementGarrisonModel);
             CheckModel<CoherentArmyManagementModel>(ctx, "model.ArmyManagementCalculationModel",
                 campaign.Models.ArmyManagementCalculationModel);
+            CheckModel<CoherentDailyTroopXpBonusModel>(ctx, "model.DailyTroopXpBonusModel",
+                campaign.Models.DailyTroopXpBonusModel);
+            CheckModel<CoherentPartyWageModel>(ctx, "model.PartyWageModel",
+                campaign.Models.PartyWageModel);
 
             CheckLogForErrors(ctx);
         }

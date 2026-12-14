@@ -46,10 +46,31 @@ militia plus `AllyWeight` (0.25) of friendly lords nearby, never less than
 `MinDefenceStrength` (50, about 40 mid-tier troops). Bandits, caravans and
 villagers do not count; neither do enemies resting inside another settlement,
 disbanding or leaderless enemy parties, or lords of allied kingdoms (neutral, as in
-vanilla). The lord asking how many troops to take or leave, and his army, never
+vanilla). The lord asking how many troops to take, and his army, never
 count as defenders of that garrison. 1.0 means the enemy at the gate matches the
 defence; `GarrisonThreatCap` (4) is reached only at a fourfold overmatch (against
 an emptied fief: about 200 strength at the gate, a full lord party) or under siege.
+
+The war posture's realm threat ratio (`WarPostureBehavior.GetThreatRatio`) reuses
+this measure (T-0143) instead of vanilla's intensities. Each fortification
+contributes `PosturePlanner.FiefThreat`: 1 under siege, 0 when the realm is not at
+war, else `clamp01(activeThreat)` (1 = enemy lord strength near the gate matches
+garrison + militia + 0.25 x friendly lords). The ratio is the mean over the realm's
+fortifications (`PosturePlanner.ThreatRatio`), so bandit trouble no longer keeps a
+realm defensive. It also feeds `CommandBehavior` (delegation) and
+`BanditHuntBehavior`.
+
+#### Border drill (G2)
+Fortifications that face a kingdom at war with their owner train their garrison
+harder: `CoherentDailyTroopXpBonusModel` adds `GarrisonDrillPlanner.DrillXp` to
+vanilla's daily troop XP (`BorderDrillXp` 3 x exposure, where exposure is 0.5 at a
+plain border and 1 at a perfect gateway; 0 in the interior, in peace, or when the
+owner clan has no gold - the "empty treasury" rule). The price is a line "Border
+drill" on the garrison wage (`CoherentPartyWageModel`, +10 % per XP, so +30 % at 3
+XP), visible in the clan finances. Both models read one helper
+(`CoherentBorderDrill`), so cost and benefit share their conditions. The XP bonus
+is added, not multiplied, because vanilla's garrison XP routine returns early when
+the bonus is not positive. One `[Drill]` log line per drilling fief and day.
 
 ### Slice B - Strategic coordinator (`CampaignBehaviorBase`)
 A per-kingdom strategic layer that derives fronts and per-objective "claims" from
@@ -65,6 +86,18 @@ objectives. State is derived, never persisted - the mod is add/remove safe.
 - **Battle/tactical AI** is untouched; this is campaign-map strategy only.
 
 ## Compatibility notes
-- Models are registered so the last-registered override wins; extend rather than
-  clobber other model overrides where they exist.
-- Naval navigation and port targeting are left entirely to vanilla.
+- Each model override extends the previously registered model of its type
+  (`BaseModel`, e.g. NavalDLC's) rather than replacing vanilla outright.
+- If the mod's own logic throws inside one of the three model overrides, the
+  previous model's result is returned and one `[Error]` line per cause and session
+  is written to the mod log (`WarAiLog.ErrorOnce`; with logging off, to the
+  game's own log). The posture threat ratio guards its per-fief measure the same
+  way (an unmeasurable fief counts as unthreatened).
+- Naval navigation and port targeting are left to vanilla. The only naval order
+  the mod issues is a patrol (`NavalPatrolPlanner` / `NavalPatrolDispatch`), which
+  still ranks ports by vanilla `NearbyNavalThreatIntensity` minus
+  `NearbyNavalAllyIntensity`.
+- The Workshop mod `Bannerlord.Diplomacy` registers no military game models (it
+  Harmony-patches `DiplomacyModel`, clan politics, kingdom decisions and
+  make-peace), so there is no model collision. Based on its decompiled code, not
+  yet tested in game.

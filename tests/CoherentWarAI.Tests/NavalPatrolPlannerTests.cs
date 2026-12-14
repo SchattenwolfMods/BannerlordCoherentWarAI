@@ -262,7 +262,7 @@ namespace CoherentWarAI.Tests
         //
         // Defect: GenerateNavalOrders ranked its addressee pool by CandidateScore alone,
         // so a lord WarPostureBehavior already released to attack the same daily tick
-        // (MobileParty.Objective == Aggressive) could also be handed a defensive patrol
+        // (WarPostureBehavior.GetPosture == Aggressive) could also be handed a defensive patrol
         // lane - observed in a real log as the realm's own offense marshal being ordered
         // to patrol. Fix: defenders (non-aggressive) are ranked ahead of attackers
         // (aggressive) regardless of score; within each bucket, ranking is by score

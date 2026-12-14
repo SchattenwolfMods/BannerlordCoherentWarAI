@@ -67,6 +67,36 @@ namespace CoherentWarAI.Logic
         }
 
         /// <summary>
+        /// How much one fortification counts towards the realm's threat ratio, 0..1.
+        ///
+        /// A siege always counts fully. Otherwise only a realm at war can be
+        /// threatened, and then by the fief's active threat
+        /// (<see cref="GarrisonPlanner.ActiveThreat"/>: hostile lord strength near it
+        /// as a multiple of its defence), counted fully from parity upwards. Bandits,
+        /// caravans and villagers are not part of that measure, so a bandit problem
+        /// or an alarmed caravan no longer keeps a realm on the defensive. Graded
+        /// rather than a yes/no: an enemy lord drifting in and out of range moves the
+        /// ratio a little instead of flipping a whole fief.
+        /// </summary>
+        public static float FiefThreat(bool underSiege, bool atWar, float activeThreat)
+        {
+            if (underSiege)
+            {
+                return 1f;
+            }
+            return atWar ? Clamp01(activeThreat) : 0f;
+        }
+
+        /// <summary>
+        /// Share of the realm under threat, 0..1: the summed <see cref="FiefThreat"/>
+        /// of its fortifications over their count.
+        /// </summary>
+        public static float ThreatRatio(float summedFiefThreat, int fortificationCount)
+        {
+            return fortificationCount <= 0 ? 0f : Clamp01(summedFiefThreat / fortificationCount);
+        }
+
+        /// <summary>
         /// Ranking score deciding which parties get the offensive slots. Stronger
         /// parties lead attacks, nudged by the lord's Valor trait so bold lords
         /// push and cautious ones hold - vanilla already uses Valor/Calculating for

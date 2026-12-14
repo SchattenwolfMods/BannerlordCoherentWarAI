@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace CoherentWarAI.Logic
 {
@@ -53,6 +54,40 @@ namespace CoherentWarAI.Logic
                 return 0f;
             }
             return enemyStrength * (1f + Math.Max(0f, borderWeight) * sharedBorders);
+        }
+
+        /// <summary>
+        /// Index of the realm's primary enemy among its wars, -1 when there are none:
+        /// the highest <see cref="PrimaryEnemyScore"/> (the first on a tie). When no
+        /// enemy scores - every war is fought at sea or against landless clans - the
+        /// strongest enemy is taken instead, so such a realm still concentrates rather
+        /// than ranking every war secondary for want of a comparison.
+        /// </summary>
+        /// <param name="strengths">Each enemy's total strength.</param>
+        /// <param name="sharedBorders">Our fortifications adjoining each enemy's, same order.</param>
+        public static int SelectPrimaryEnemy(IReadOnlyList<float> strengths, IReadOnlyList<int> sharedBorders, float borderWeight)
+        {
+            int best = -1;
+            float bestScore = 0f;
+            int strongestReachless = -1;
+            float strongestReachlessStrength = -1f;
+
+            int count = Math.Min(strengths.Count, sharedBorders.Count);
+            for (int i = 0; i < count; i++)
+            {
+                float score = PrimaryEnemyScore(strengths[i], sharedBorders[i], borderWeight);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = i;
+                }
+                else if (score <= 0f && strengths[i] > strongestReachlessStrength)
+                {
+                    strongestReachlessStrength = strengths[i];
+                    strongestReachless = i;
+                }
+            }
+            return best >= 0 ? best : strongestReachless;
         }
 
         /// <summary>
