@@ -1,3 +1,4 @@
+using System;
 using CoherentWarAI.Behaviors;
 using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Logic;
@@ -19,8 +20,13 @@ namespace CoherentWarAI.Models
     /// scoring, so all vanilla naval/siege/value logic (and its hard zero-gates)
     /// stays intact - if base returns 0 we return 0.
     ///
-    /// Only offensive missions (siege/raid) are adjusted; defensive scoring is left
-    /// to vanilla.
+    /// Only offensive missions (siege/raid) get these weights; defensive scoring is
+    /// left to vanilla.
+    ///
+    /// On top, every mission honors the party's war posture
+    /// (<see cref="WarPostureBehavior.GetPosture"/>, rules in <see cref="PostureScoring"/>).
+    /// Game v1.4.8 applied the posture itself through the party objective; v1.5.7
+    /// removed that, so the skip and the score factors are restored here.
     /// </summary>
     public class CoherentTargetScoreModel : TargetScoreCalculatingModel
     {
@@ -33,10 +39,62 @@ namespace CoherentWarAI.Models
 
         public string BaseModelName => Base?.GetType().Name;
 
+        // Only caller in v1.5.7: AiMilitaryBehavior's target search, which is where
+        // v1.4.8 applied the posture's skip and 1.2/0.8 factor. (The default model's
+        // CurrentObjectiveValue calls its own GetTargetScoreForFaction, not this one;
+        // the posture reaches that path through CurrentObjectiveValue below.)
+        // Crash guard: an exception in our own logic must not take the campaign
+        // down. The previous model's answer is returned instead and the cause is
+        // logged once ([Error], see WarAiLog.ErrorOnce). The previous model is
+        // asked outside the guards, so an exception of its own propagates as it
+        // would without this mod and is not reported as ours.
         public override float GetTargetScoreForFaction(Settlement targetSettlement, Army.ArmyTypes missionType, MobileParty mobileParty, float ourStrength)
         {
-            float baseScore = Base.GetTargetScoreForFaction(targetSettlement, missionType, mobileParty, ourStrength);
+            float postureFactor;
+            try
+            {
+                Posture posture = WarPostureBehavior.GetPosture(mobileParty);
+                PostureMission mission = ToPostureMission(missionType);
+                if (PostureScoring.ExcludesMission(posture, mission))
+                {
+                    // v1.4.8 never rated these at all, so neither is the base model asked.
+                    //
+                    // Not 0: the party AI starts its best-score search at -1 and keeps the
+                    // first entry strictly above it, so a 0 would still be chosen (and
+                    // carried out) when nothing scores higher. AiMilitaryBehavior multiplies
+                    // this by its distance, cohesion, party-size and food factors (all >= 0,
+                    // possibly 0) and only ever compares the result; negative infinity
+                    // times those is -infinity or NaN, and neither is greater than -1.
+                    //
+                    // This deliberately breaks vanilla's contract that a target score is
+                    // >= 0. A third-party model wrapping this one that clamps, sums or
+                    // rescales the result must treat -infinity as "excluded", not as a
+                    // number - clamping it to 0 would undo the exclusion.
+                    return PostureScoring.ExcludedMissionScore;
+                }
+                postureFactor = PostureScoring.TargetScoreFactor(posture, mission);
+            }
+            catch (Exception exception)
+            {
+                WarAiLog.ErrorOnce("TargetScore.GetTargetScoreForFaction", exception);
+                return Base.GetTargetScoreForFaction(targetSettlement, missionType, mobileParty, ourStrength);
+            }
 
+            float baseScore = Base.GetTargetScoreForFaction(targetSettlement, missionType, mobileParty, ourStrength);
+            try
+            {
+                return AdjustScore(targetSettlement, missionType, mobileParty, ourStrength, baseScore, postureFactor);
+            }
+            catch (Exception exception)
+            {
+                WarAiLog.ErrorOnce("TargetScore.GetTargetScoreForFaction", exception);
+                return baseScore;
+            }
+        }
+
+        private float AdjustScore(Settlement targetSettlement, Army.ArmyTypes missionType, MobileParty mobileParty, float ourStrength,
+            float baseScore, float postureFactor)
+        {
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
             if (settings == null)
             {
@@ -52,13 +110,13 @@ namespace CoherentWarAI.Models
                 // the moment defenders change - which is what makes lords dither in
                 // front of a castle. Hold a recent commitment instead of dropping it.
                 return isOffensive
-                    ? HoldCommitmentIfReasonable(targetSettlement, missionType, mobileParty, ourStrength, settings)
+                    ? HoldCommitmentIfReasonable(targetSettlement, missionType, mobileParty, ourStrength, settings) * postureFactor
                     : baseScore;
             }
 
             if (!isOffensive)
             {
-                return baseScore;
+                return baseScore * postureFactor;
             }
 
             WeightToggles toggles = BuildToggles(settings, targetSettlement, mobileParty);
@@ -74,14 +132,14 @@ namespace CoherentWarAI.Models
             {
                 WarAiLog.Write("Score", string.Format(
                     "{0} -> {1} ({2}): vanilla {3:F1} x overkill {4:F2} x front {5:F2} x coord {6:F2} "
-                    + "x strategy {7:F2} x exposure {8:F2} x knowledge {9:F2} (last seen {10}) = {11:F1}",
+                    + "x strategy {7:F2} x exposure {8:F2} x knowledge {9:F2} (last seen {10}) x posture {11:F2} = {12:F1}",
                     mobileParty.LeaderHero?.Name, targetSettlement.Name, missionType,
                     baseScore, weights.Overkill, weights.Front, weights.Coordination, weights.Strategy,
                     weights.Exposure, weights.Knowledge,
                     inputs.TargetBordersOurLand ? "borders us"
                         : inputs.HoursSinceObserved < 0f ? "never"
                         : string.Format("{0:F0}h ago", inputs.HoursSinceObserved),
-                    score));
+                    postureFactor, score * postureFactor));
             }
 
             // Remember the assessment of the target this lord is actually pursuing.
@@ -91,11 +149,72 @@ namespace CoherentWarAI.Models
             // the entry was overwritten constantly and almost never described the
             // target that later dropped to zero. That is why the hysteresis never
             // fired in a full playtest despite being enabled throughout.
+            //
+            // Remembered without the posture factor: a held score gets today's
+            // factor when it is returned, so it is never applied twice.
             if (settings.EnableCommitmentHysteresis && IsPursuing(mobileParty, targetSettlement))
             {
                 _commitments.Remember(mobileParty, targetSettlement, missionType, score);
             }
-            return score;
+            return score * postureFactor;
+        }
+
+        private static PostureMission ToPostureMission(Army.ArmyTypes missionType)
+        {
+            switch (missionType)
+            {
+                case Army.ArmyTypes.Besieger:
+                    return PostureMission.Besieger;
+                case Army.ArmyTypes.Raider:
+                    return PostureMission.Raider;
+                case Army.ArmyTypes.Defender:
+                    return PostureMission.Defender;
+                default:
+                    return PostureMission.Other;
+            }
+        }
+
+        /// <summary>
+        /// The value of the objective a party already pursues, scaled by its posture.
+        /// v1.4.8's default model derived this value from its own target score, which
+        /// carried the posture's 1.2; v1.5.7's no longer does, and its internal call
+        /// bypasses <see cref="GetTargetScoreForFaction"/>, so the factor is restored
+        /// here - the model's factor only, as before.
+        /// </summary>
+        public override float CurrentObjectiveValue(MobileParty mobileParty)
+        {
+            float value = Base.CurrentObjectiveValue(mobileParty);
+            try
+            {
+                Posture posture = WarPostureBehavior.GetPosture(mobileParty);
+                if (value <= 0f || posture == Posture.Neutral)
+                {
+                    return value;
+                }
+                return value * PostureScoring.ObjectiveValueFactor(posture, ToPostureMission(mobileParty.DefaultBehavior));
+            }
+            catch (Exception exception)
+            {
+                // Crash guard, see GetTargetScoreForFaction.
+                WarAiLog.ErrorOnce("TargetScore.CurrentObjectiveValue", exception);
+                return value;
+            }
+        }
+
+        // The same mission mapping the default model's CurrentObjectiveValue uses.
+        private static PostureMission ToPostureMission(AiBehavior behavior)
+        {
+            switch (behavior)
+            {
+                case AiBehavior.BesiegeSettlement:
+                    return PostureMission.Besieger;
+                case AiBehavior.RaidSettlement:
+                    return PostureMission.Raider;
+                case AiBehavior.DefendSettlement:
+                    return PostureMission.Defender;
+                default:
+                    return PostureMission.Other;
+            }
         }
 
         /// <summary>
@@ -401,6 +520,20 @@ namespace CoherentWarAI.Models
         public override float CalculateDefensivePatrollingScoreForSettlement(Settlement settlement, bool isTargetingPort, MobileParty mobileParty)
         {
             float baseScore = Base.CalculateDefensivePatrollingScoreForSettlement(settlement, isTargetingPort, mobileParty);
+            try
+            {
+                return DefensivePatrollingScore(settlement, mobileParty, baseScore);
+            }
+            catch (Exception exception)
+            {
+                // Crash guard, see GetTargetScoreForFaction.
+                WarAiLog.ErrorOnce("TargetScore.CalculateDefensivePatrollingScoreForSettlement", exception);
+                return baseScore;
+            }
+        }
+
+        private float DefensivePatrollingScore(Settlement settlement, MobileParty mobileParty, float baseScore)
+        {
 
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
             if (baseScore <= 0f || settings == null || !settings.EnableGatewayDefense)
@@ -626,6 +759,5 @@ namespace CoherentWarAI.Models
         public override float GetDefensivePatrollingFactor(bool isNavalPatrolling) => Base.GetDefensivePatrollingFactor(isNavalPatrolling);
         public override float GetOffensivePatrollingFactor(bool isNavalPatrolling) => Base.GetOffensivePatrollingFactor(isNavalPatrolling);
         public override float CalculateOffensivePatrollingScoreForSettlement(Settlement settlement, bool isTargetingPort, MobileParty mobileParty) => Base.CalculateOffensivePatrollingScoreForSettlement(settlement, isTargetingPort, mobileParty);
-        public override float CurrentObjectiveValue(MobileParty mobileParty) => Base.CurrentObjectiveValue(mobileParty);
     }
 }

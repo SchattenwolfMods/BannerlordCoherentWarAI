@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using CoherentWarAI.Behaviors;
+using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Logic;
 using CoherentWarAI.Settings;
 using TaleWorlds.CampaignSystem;
@@ -10,6 +12,7 @@ using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
+using TaleWorlds.Localization;
 
 namespace CoherentWarAI.Models
 {
@@ -33,33 +36,11 @@ namespace CoherentWarAI.Models
 
         public string BaseModelName => Base?.GetType().Name;
 
-        public override int FindNumberOfTroopsToLeaveToGarrison(MobileParty mobileParty, Settlement settlement)
-        {
-            int vanilla = Base.FindNumberOfTroopsToLeaveToGarrison(mobileParty, settlement);
-            if (vanilla <= 0)
-            {
-                return vanilla;
-            }
+        private static readonly TextObject ThreatRecruitmentText = new TextObject("{=CWAI_GarrisonThreatRecruit}Threatened settlement");
 
-            float multiplier = GetMultiplier(settlement, mobileParty);
-            if (multiplier <= 0f)
-            {
-                return vanilla;
-            }
-
-            int scaled = GarrisonPlanner.ScaleTroopCount(vanilla, multiplier);
-
-            // Defense in depth: whatever vanilla would have left behind is an upper
-            // bound we may raise, but never past what this party can actually spare.
-            // A lord must not garrison himself out of existence.
-            int spareable = mobileParty?.Party != null ? mobileParty.Party.NumberOfRegularMembers - 1 : scaled;
-            if (scaled > spareable)
-            {
-                scaled = spareable;
-            }
-            return scaled < vanilla ? vanilla : scaled;
-        }
-
+        // Crash guard in both overrides: an exception in our own logic must not take
+        // the campaign down. The previous model's result is returned instead and
+        // the cause is logged once ([Error], see WarAiLog.ErrorOnce).
         public override int FindNumberOfTroopsToTakeFromGarrison(MobileParty mobileParty, Settlement settlement, float defaultIdealGarrisonStrengthPerWalledCenter = 0f)
         {
             int vanilla = Base.FindNumberOfTroopsToTakeFromGarrison(mobileParty, settlement, defaultIdealGarrisonStrengthPerWalledCenter);
@@ -68,24 +49,49 @@ namespace CoherentWarAI.Models
                 return vanilla;
             }
 
-            // Inverse: the more exposed the settlement, the less a passing lord may
-            // strip from its garrison.
-            float multiplier = GetMultiplier(settlement, mobileParty);
-            return multiplier <= 0f ? vanilla : GarrisonPlanner.ScaleTroopCount(vanilla, 1f / multiplier);
+            try
+            {
+                // Inverse: the more exposed the settlement, the less a passing lord may
+                // strip from its garrison.
+                float multiplier = GetMultiplier(settlement, mobileParty);
+                return multiplier <= 0f ? vanilla : GarrisonPlanner.ScaleTroopCount(vanilla, 1f / multiplier);
+            }
+            catch (Exception exception)
+            {
+                WarAiLog.ErrorOnce("Garrison.FindNumberOfTroopsToTakeFromGarrison", exception);
+                return vanilla;
+            }
         }
 
-        public override int GetMaximumDailyAutoRecruitmentCount(Town town)
+        public override ExplainedNumber GetMaximumDailyAutoRecruitmentCount(Town town, bool includeDescriptions = false)
         {
-            int vanilla = Base.GetMaximumDailyAutoRecruitmentCount(town);
+            // Start from the previous model so its explanation lines (base rate,
+            // building effects) survive; ours is added as one further line.
+            ExplainedNumber result = Base.GetMaximumDailyAutoRecruitmentCount(town, includeDescriptions);
 
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
             if (settings == null || !settings.EnableGarrisonThreatAwareness || town?.Settlement == null)
             {
-                return vanilla;
+                return result;
             }
 
-            float multiplier = GetMultiplier(town.Settlement);
-            return GarrisonPlanner.RecruitmentCap(multiplier, vanilla, settings.RecruitCapMax);
+            float vanilla = result.ResultNumber;
+            float multiplier;
+            try
+            {
+                multiplier = GetMultiplier(town.Settlement);
+            }
+            catch (Exception exception)
+            {
+                WarAiLog.ErrorOnce("Garrison.GetMaximumDailyAutoRecruitmentCount", exception);
+                return result;
+            }
+            float bonus = GarrisonPlanner.RecruitmentCap(multiplier, vanilla, settings.RecruitCapMax) - vanilla;
+            if (bonus > 0f)
+            {
+                result.Add(bonus, ThreatRecruitmentText);
+            }
+            return result;
         }
 
         /// <summary>
@@ -155,7 +161,7 @@ namespace CoherentWarAI.Models
         /// border in peacetime too, which is what lets garrisons be ready before a
         /// war rather than after it starts.
         /// </summary>
-        private static void CountNeighbors(Settlement settlement, IFaction owner,
+        internal static void CountNeighbors(Settlement settlement, IFaction owner,
             out int foreignNeighbors, out int friendlyNeighbors, out int hostileNeighbors)
         {
             foreignNeighbors = 0;
@@ -192,8 +198,12 @@ namespace CoherentWarAI.Models
         /// runs every three hours per settlement for its threat intensity - around the
         /// gate for land parties and, for ports, around the port for parties at sea:
         /// War Sails fleets can land at or blockade a coastal fief.
+        ///
+        /// Also the per-fief threat behind the war posture's realm threat ratio
+        /// (<see cref="WarPostureBehavior.GetThreatRatio"/>), so both read the same
+        /// measure.
         /// </summary>
-        private static float EstimateActiveThreat(Settlement settlement, CoherentWarAISettings settings, MobileParty requester)
+        internal static float EstimateActiveThreat(Settlement settlement, CoherentWarAISettings settings, MobileParty requester)
         {
             if (settlement.IsUnderSiege)
             {
@@ -207,9 +217,11 @@ namespace CoherentWarAI.Models
             }
 
             // Reused between calls to keep the hourly AI path allocation-free. Safe only
-            // because the PartialHourlyAi tickers (which reach this model through
-            // FindNumberOfTroopsToTakeFromGarrison) run with doParallel=false in v1.4.8
-            // (CampaignPeriodicEventManager); revisit if that changes.
+            // because every caller runs on the main thread: the PartialHourlyAi tickers
+            // (which reach this model through FindNumberOfTroopsToTakeFromGarrison) run
+            // with doParallel=false in v1.4.8 and v1.5.7 (CampaignPeriodicEventManager),
+            // and the posture threat ratio is read from campaign behaviour ticks;
+            // revisit if that changes.
             NearbyForces.Clear();
             CollectNearbyForces(settlement, settlement.GatePosition.ToVec2(),
                 aiModel.GetSettlementNearbyThreatAndAllyCheckRadius(settlement, false), false, requester, NearbyForces);

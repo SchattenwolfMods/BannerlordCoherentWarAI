@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Logic;
+using CoherentWarAI.Models;
 using CoherentWarAI.Settings;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
@@ -14,16 +15,19 @@ namespace CoherentWarAI.Behaviors
     /// <summary>
     /// Slice B-def - defense-first posture.
     ///
-    /// Vanilla never assigns a party objective to AI lords (nothing in the campaign
-    /// assembly calls <c>SetPartyObjective</c>), so every lord stays Neutral and
-    /// nobody holds their own territory; defense only reacts once a settlement is
-    /// already under attack. This behavior assigns objectives explicitly: most
-    /// lords default to defending, and only a limited, threat-scaled number are
-    /// released to attack. Vanilla scoring already honors the objective, so no
-    /// Harmony patch is needed.
+    /// Vanilla gives AI lords no standing posture, so nobody holds their own
+    /// territory; defense only reacts once a settlement is already under attack.
+    /// This behavior assigns postures explicitly: most lords default to defending,
+    /// and only a limited, threat-scaled number are released to attack.
+    ///
+    /// Up to game v1.4.8 the posture was written into the engine's party objective,
+    /// which vanilla scoring honored. v1.5.7 removed that objective, so the posture
+    /// now lives in this behavior's own registry (<see cref="GetPosture"/>) and
+    /// <see cref="CoherentWarAI.Models.CoherentTargetScoreModel"/> applies it to
+    /// target scoring - still without a Harmony patch.
     ///
     /// Runs once a day per kingdom. Nothing is persisted - the posture is recomputed
-    /// from live state, so the mod stays save-compatible.
+    /// from live state, so the mod stays save-compatible and safe to add or remove.
     /// </summary>
     public class WarPostureBehavior : CampaignBehaviorBase
     {
@@ -31,6 +35,12 @@ namespace CoherentWarAI.Behaviors
         private readonly List<float> _scores = new List<float>();
 
         private static HashSet<MobileParty> _marshals = new HashSet<MobileParty>();
+
+        // Today's posture per party, rebuilt by each daily pass and swapped in once
+        // complete; a party skipped today because it follows someone else's army
+        // keeps yesterday's (PostureCarryOver). Transient by design: a party missing
+        // here is Neutral.
+        private static Dictionary<MobileParty, Posture> _postures = new Dictionary<MobileParty, Posture>();
 
         // Host-first predicates for PosturePlanner.RankForOffense, cached so the
         // daily ranking allocates no delegate per realm.
@@ -60,17 +70,50 @@ namespace CoherentWarAI.Behaviors
             return _marshals.Contains(party);
         }
 
+        /// <summary>
+        /// The posture the latest pass gave this party (or carried over for it, see
+        /// <see cref="KeepsPosture"/>), or <see cref="Posture.Neutral"/> when it has
+        /// none. Reads Neutral whenever the posture feature is off, so switching it
+        /// off mid-day takes effect at once; switching it on (or changing what the
+        /// pass depends on) only takes effect at the next daily pass.
+        /// </summary>
+        public static Posture GetPosture(MobileParty party)
+        {
+            CoherentWarAISettings settings = CoherentWarAISettings.Current;
+            if (party == null || settings == null || !settings.EnableDefensivePosture)
+            {
+                return Posture.Neutral;
+            }
+            return _postures.TryGetValue(party, out Posture posture) ? posture : Posture.Neutral;
+        }
+
         public override void RegisterEvents()
         {
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
             // Without this, marshals stay unappointed until the first daily tick
             // after a load - and an unappointed realm cannot raise armies at all.
+            // The same pass replaces the posture registry, so nothing from a
+            // previously loaded campaign survives into this one.
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
         }
 
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
+            // Nothing from an earlier campaign in this process may be carried over
+            // into this one: its parties can still read as active.
+            ResetCampaignState();
             OnDailyTick();
+        }
+
+        /// <summary>
+        /// Drops the static per-campaign state, so a finished campaign's parties are
+        /// not kept alive after returning to the main menu. Called by
+        /// <see cref="SubModule.OnGameEnd"/> and before the first pass of a session.
+        /// </summary>
+        internal static void ResetCampaignState()
+        {
+            _marshals = new HashSet<MobileParty>();
+            _postures = new Dictionary<MobileParty, Posture>();
         }
 
         /// <summary>Posture is derived from live state; nothing to save.</summary>
@@ -106,11 +149,19 @@ namespace CoherentWarAI.Behaviors
                 {
                     _marshals = new HashSet<MobileParty>();
                 }
+                if (_postures.Count > 0)
+                {
+                    _postures = new Dictionary<MobileParty, Posture>();
+                }
                 return;
             }
 
             WarAiLog.Section(WarAiLog.GameDate() + " - war posture");
             _marshals = new HashSet<MobileParty>();
+            // Built aside and published after every realm is done, so readers keep
+            // yesterday's postures until today's are complete. Stays empty with the
+            // posture feature off (doctrine only), which leaves every lord Neutral.
+            Dictionary<MobileParty, Posture> postures = new Dictionary<MobileParty, Posture>();
 
             foreach (Kingdom kingdom in Kingdom.All)
             {
@@ -118,13 +169,19 @@ namespace CoherentWarAI.Behaviors
                 {
                     continue;
                 }
-                AssignPostures(kingdom, settings);
+                AssignPostures(kingdom, settings, postures);
             }
+
+            if (settings.EnableDefensivePosture)
+            {
+                PostureCarryOver.CarryInto(postures, _postures, party => KeepsPosture(party, settings));
+            }
+            _postures = postures;
 
             WarAiLog.Flush();
         }
 
-        private void AssignPostures(Kingdom kingdom, CoherentWarAISettings settings)
+        private void AssignPostures(Kingdom kingdom, CoherentWarAISettings settings, Dictionary<MobileParty, Posture> postures)
         {
             CollectCandidates(kingdom, settings);
             if (_candidates.Count == 0)
@@ -138,6 +195,8 @@ namespace CoherentWarAI.Behaviors
             int aggressiveSlots = PosturePlanner.AggressiveSlotCount(
                 _candidates.Count, threatRatio, settings.AggressiveShare, settings.MinimumDefenders);
 
+            // "of realm threatened" is the mean fief threat since T-0143. The wording
+            // stays: tools/Check-CommandLog.ps1 and Compare-Ac25a.ps1 parse this line.
             WarAiLog.Write("Posture", string.Format(
                 "{0}: {1} parties, {2} war(s), {3:P0} of realm threatened -> {4} may attack, {5} defend",
                 kingdom.Name, _candidates.Count, kingdom.FactionsAtWarWith.Count,
@@ -162,7 +221,7 @@ namespace CoherentWarAI.Behaviors
                 MobileParty party = _candidates[rank];
                 if (settings.EnableDefensivePosture)
                 {
-                    party.SetPartyObjective(ToPartyObjective(posture));
+                    postures[party] = posture;
                     // Feeds the contention counter (AC13 / SPEC SS11.4): a party
                     // written by more than one subsystem the same day is a bug.
                     WarAiStats.RecordPartyWrite(party, "Posture", WarAiStats.WriteChannel.Objective);
@@ -253,7 +312,7 @@ namespace CoherentWarAI.Behaviors
         }
 
         /// <summary>
-        /// Lord parties whose objective we may set: no player main party, no
+        /// Lord parties whose posture we may set: no player main party, no
         /// attached army members (they follow their leader), no disbanding parties.
         /// The player's own clan parties are only included when opted in.
         /// </summary>
@@ -287,16 +346,38 @@ namespace CoherentWarAI.Behaviors
         /// </summary>
         internal static bool IsEligibleCandidate(MobileParty party, CoherentWarAISettings settings)
         {
+            // Army members follow the army leader; only the leader decides.
+            return IsSteerable(party, settings) && !FollowsOtherArmy(party);
+        }
+
+        /// <summary>
+        /// Whether a party the pass did not post today keeps yesterday's posture.
+        ///
+        /// Only one skip qualifies: following someone else's army. Such a lord is
+        /// still the mod's to steer and acts on his own posture the moment the army
+        /// releases him - often mid-day, before the next pass - just as his v1.4.8
+        /// objective stuck to him. Every other skip means the posture no longer
+        /// applies and the entry is dropped: the party is gone, disbanding or
+        /// leaderless, it is the player's (or an opted-out player-clan party), or its
+        /// realm is gone or it has left the kingdom system altogether. A party
+        /// created after the pass has no posture to carry and reads Neutral until the
+        /// next one, as a new party did in v1.4.8.
+        /// </summary>
+        private static bool KeepsPosture(MobileParty party, CoherentWarAISettings settings)
+        {
+            return IsSteerable(party, settings)
+                && FollowsOtherArmy(party)
+                && party.MapFaction is Kingdom kingdom
+                && !kingdom.IsEliminated;
+        }
+
+        private static bool IsSteerable(MobileParty party, CoherentWarAISettings settings)
+        {
             if (party == null || party == MobileParty.MainParty || !party.IsActive || party.Party == null)
             {
                 return false;
             }
             if (party.IsDisbanding || party.LeaderHero == null)
-            {
-                return false;
-            }
-            // Army members follow the army leader; only the leader decides.
-            if (party.Army != null && party.Army.LeaderParty != party)
             {
                 return false;
             }
@@ -307,9 +388,16 @@ namespace CoherentWarAI.Behaviors
             return true;
         }
 
+        private static bool FollowsOtherArmy(MobileParty party)
+        {
+            return party.Army != null && party.Army.LeaderParty != party;
+        }
+
         /// <summary>
-        /// Share of a realm's fortifications currently under threat, 0..1. Exposed
-        /// so other behaviours can ask whether the realm has a war on its hands.
+        /// How much of the realm is under threat, 0..1: the mean threat of its
+        /// fortifications (<see cref="PosturePlanner.FiefThreat"/>; a fief under siege
+        /// or facing an enemy at parity with its defence counts fully). Exposed so
+        /// other behaviours can ask whether the realm has a war on its hands.
         /// </summary>
         public static float GetThreatRatio(Kingdom kingdom)
         {
@@ -318,15 +406,16 @@ namespace CoherentWarAI.Behaviors
 
         private static float CalculateThreatRatio(Kingdom kingdom)
         {
-            // Vanilla's threat intensity counts any hostile party near a settlement -
-            // and it counts bandits among them. A realm at peace with a bandit
-            // problem would otherwise read as under attack and pull its lords home
-            // to chase raiders, which is what garrisons are for. Only a realm
-            // actually at war can be threatened in the sense meant here.
+            // Measured with the garrison's own threat measure (T-0143), not vanilla's
+            // NearbyLand/NavalThreatIntensity: that counts bandits and the realm's own
+            // alarmed caravans and villagers, has no fixed scale and saturates, so a
+            // bandit problem read as an invasion and kept the realm on the defensive.
+            // Only hostile lord parties and armies count, against the fief's defence.
+            CoherentWarAISettings settings = CoherentWarAISettings.Current;
             bool atWar = kingdom.FactionsAtWarWith.Count > 0;
 
             int total = 0;
-            int threatened = 0;
+            float summed = 0f;
 
             foreach (Settlement settlement in kingdom.Settlements)
             {
@@ -336,39 +425,27 @@ namespace CoherentWarAI.Behaviors
                 }
                 total++;
 
-                if (settlement.IsUnderSiege)
+                bool underSiege = settlement.IsUnderSiege;
+                // The measure is only taken where it can change the answer.
+                float activeThreat = 0f;
+                if (!underSiege && atWar && settings != null)
                 {
-                    threatened++;
-                    continue;
+                    // Same crash guard as the garrison model, whose measure this is:
+                    // a fief that cannot be measured counts as unthreatened instead of
+                    // throwing out of an hourly tick (bandit hunt) into the campaign.
+                    try
+                    {
+                        activeThreat = CoherentGarrisonModel.EstimateActiveThreat(settlement, settings, null);
+                    }
+                    catch (Exception exception)
+                    {
+                        WarAiLog.ErrorOnce("Posture.CalculateThreatRatio", exception);
+                    }
                 }
-
-                if (!atWar)
-                {
-                    continue;
-                }
-
-                float threat = settlement.NearbyLandThreatIntensity + settlement.NearbyNavalThreatIntensity;
-                float ally = settlement.NearbyLandAllyIntensity;
-                if (threat > ally)
-                {
-                    threatened++;
-                }
+                summed += PosturePlanner.FiefThreat(underSiege, atWar, activeThreat);
             }
 
-            return total == 0 ? 0f : (float)threatened / total;
-        }
-
-        private static MobileParty.PartyObjective ToPartyObjective(Posture posture)
-        {
-            switch (posture)
-            {
-                case Posture.Aggressive:
-                    return MobileParty.PartyObjective.Aggressive;
-                case Posture.Defensive:
-                    return MobileParty.PartyObjective.Defensive;
-                default:
-                    return MobileParty.PartyObjective.Neutral;
-            }
+            return PosturePlanner.ThreatRatio(summed, total);
         }
     }
 }

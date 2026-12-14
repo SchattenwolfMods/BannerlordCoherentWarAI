@@ -172,7 +172,8 @@ namespace CoherentWarAI.Logic
 
         /// <summary>
         /// Scales a vanilla troop count by the multiplier, keeping the result a sane
-        /// non-negative integer. Used to leave more behind on an exposed border.
+        /// non-negative integer. Used to let a passing lord take less from an exposed
+        /// garrison.
         /// </summary>
         public static int ScaleTroopCount(int vanillaCount, float multiplier)
         {
@@ -189,28 +190,29 @@ namespace CoherentWarAI.Logic
         }
 
         /// <summary>
-        /// Daily auto-recruitment allowance. Vanilla always returns 1, which cannot
-        /// refill a frontier garrison between raids; threatened settlements are
-        /// allowed more, quiet ones keep the vanilla rate.
+        /// Daily auto-recruitment allowance. Vanilla grants 1 plus building bonuses,
+        /// which cannot refill a frontier garrison between raids; threatened
+        /// settlements are allowed more, quiet ones keep the vanilla rate.
+        ///
+        /// Float because vanilla's allowance is an explained number; its consumer
+        /// recruits while the troop index is below it, so fractions round up there.
+        /// <paramref name="maxCap"/> bounds the boosted total but never lowers a
+        /// vanilla allowance that is already higher (e.g. from buildings).
         /// </summary>
-        public static int RecruitmentCap(float multiplier, int vanillaCap, int maxCap)
+        public static float RecruitmentCap(float multiplier, float vanillaCap, int maxCap)
         {
-            if (vanillaCap < 0)
+            if (vanillaCap < 0f)
             {
-                vanillaCap = 0;
+                vanillaCap = 0f;
             }
-            if (maxCap < vanillaCap)
-            {
-                maxCap = vanillaCap;
-            }
-            if (multiplier <= 1f)
+            if (multiplier <= 1f || maxCap <= vanillaCap)
             {
                 return vanillaCap;
             }
 
             // Each full multiple above parity buys one extra recruit per day.
-            int extra = (int)Math.Floor(multiplier - 1f);
-            int cap = vanillaCap + extra;
+            float extra = (float)Math.Floor(multiplier - 1f);
+            float cap = vanillaCap + extra;
             return cap > maxCap ? maxCap : cap;
         }
     }

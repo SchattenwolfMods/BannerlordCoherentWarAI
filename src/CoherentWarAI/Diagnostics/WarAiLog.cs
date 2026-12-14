@@ -19,6 +19,7 @@ namespace CoherentWarAI.Diagnostics
         private const int FlushThreshold = 400;
 
         private static readonly List<string> Buffer = new List<string>();
+        private static readonly ErrorOnceGate ReportedErrors = new ErrorOnceGate();
         private static string _path;
         private static bool _failed;
 
@@ -66,6 +67,8 @@ namespace CoherentWarAI.Diagnostics
             // A failure in a previous session should not disable logging for the
             // rest of the process - whatever locked the file may well be gone.
             _failed = false;
+            // Each session's log reports each fault cause once on its own.
+            ReportedErrors.Reset();
 
             try
             {
@@ -114,6 +117,35 @@ namespace CoherentWarAI.Diagnostics
             {
                 Flush();
             }
+        }
+
+        /// <summary>
+        /// Records a caught exception as one <c>[Error]</c> line, once per cause and
+        /// session (see <see cref="ErrorOnceGate"/>), and writes it out at once so it
+        /// survives a crash that follows. Used where the mod falls back to the
+        /// previous model's answer instead of letting an exception reach the game.
+        /// With logging switched off the line goes to the game's own log instead, so a
+        /// feature silently falling back is never invisible.
+        /// </summary>
+        public static void ErrorOnce(string site, Exception exception)
+        {
+            if (!ReportedErrors.IsFirst(site, exception))
+            {
+                return;
+            }
+
+            // One line: the stack frames are joined so the log stays grep-able by tag.
+            string detail = exception == null
+                ? "(no exception)"
+                : exception.ToString().Replace("\r\n", " | ").Replace("\n", " | ");
+            string message = site + " failed; using the previous model's result. " + detail;
+            if (!Enabled || _failed || _path == null)
+            {
+                TaleWorlds.Library.Debug.Print("[CoherentWarAI] [Error] " + message);
+                return;
+            }
+            Write("Error", message);
+            Flush();
         }
 
         /// <summary>Writes a blank-line separated heading, e.g. for a new day.</summary>

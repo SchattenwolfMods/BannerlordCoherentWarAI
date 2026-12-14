@@ -180,5 +180,50 @@ namespace CoherentWarAI.Tests
         {
             Assert.Equal(expected, StrategicPriority.WarPriorityBias(behaviorPriority, boost, damp), 4);
         }
+
+        private static int Primary(float[] strengths, int[] borders) =>
+            StrategicPriority.SelectPrimaryEnemy(strengths, borders, StrategicPriority.DefaultBorderWeight);
+
+        [Fact]
+        public void PrimaryEnemy_HighestScoreWins()
+        {
+            // 10000 x 1.15 = 11500 beats 3000 x (1 + 0.15 x 10) = 7500.
+            Assert.Equal(0, Primary(new[] { 10000f, 3000f }, new[] { 1, 10 }));
+            // 5000 x 2.5 = 12500 beats 10000 x 1.15.
+            Assert.Equal(1, Primary(new[] { 10000f, 5000f }, new[] { 1, 10 }));
+        }
+
+        [Fact]
+        public void PrimaryEnemy_ReachableBeatsStrongerUnreachable()
+        {
+            Assert.Equal(1, Primary(new[] { 50000f, 100f }, new[] { 0, 1 }));
+        }
+
+        [Fact]
+        public void PrimaryEnemy_FirstWinsATie()
+        {
+            Assert.Equal(0, Primary(new[] { 1000f, 1000f }, new[] { 2, 2 }));
+        }
+
+        [Fact]
+        public void PrimaryEnemy_FallbackTakesTheStrongestWhenNoWarSharesABorder()
+        {
+            // The T-0150 path: the caller logs strengths[i] and borders[i] of this index.
+            Assert.Equal(1, Primary(new[] { 300f, 900f, 500f }, new[] { 0, 0, 0 }));
+        }
+
+        [Fact]
+        public void PrimaryEnemy_FallbackKeepsAStrengthlessEnemyWithABorder()
+        {
+            // Strength 0 scores 0 even across a border; it is still a candidate for the
+            // fallback, and its borders are reported, not dropped.
+            Assert.Equal(0, Primary(new[] { 0f }, new[] { 3 }));
+        }
+
+        [Fact]
+        public void PrimaryEnemy_NoneWithoutWars()
+        {
+            Assert.Equal(-1, Primary(new float[0], new int[0]));
+        }
     }
 }

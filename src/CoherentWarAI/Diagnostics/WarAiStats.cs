@@ -56,10 +56,12 @@ namespace CoherentWarAI.Diagnostics
         private static float _knowledgeSum;
 
         /// <summary>
-        /// The field a write actually drives. Posture writes <c>PartyObjective</c>, while
-        /// Command/BanditHunt drive movement (<c>SetPartyAiAction.GetActionForPatrollingAroundSettlement</c> /
+        /// The field a write actually drives. Posture writes the party's objective - since
+        /// game v1.5.7 removed <c>PartyObjective</c>, the mod's own posture registry
+        /// (<c>WarPostureBehavior.GetPosture</c>) - while Command/BanditHunt drive movement
+        /// (<c>SetPartyAiAction.GetActionForPatrollingAroundSettlement</c> /
         /// <c>SetMoveEngageParty</c>) - two different fields by design (SPEC SS5.2: posture
-        /// is the single writer of <c>PartyObjective</c>). The contention counter below
+        /// is the single writer of the objective). The contention counter below
         /// only flags two subsystems holding the *same* channel at once, not merely the same party.
         /// </summary>
         public enum WriteChannel

@@ -10,10 +10,10 @@
 	<MultiplayerModule value="false"/>
 	<Official value="false"/>
 	<DependedModules>
-		<DependedModule Id="Native" DependentVersion="v1.4.8" Optional="false" />
-		<DependedModule Id="SandBoxCore" DependentVersion="v1.4.8" Optional="false" />
-		<DependedModule Id="Sandbox" DependentVersion="v1.4.8" Optional="false" />
-		<DependedModule Id="StoryMode" DependentVersion="v1.4.8" Optional="false" />
+		<DependedModule Id="Native" DependentVersion="v1.5.7" Optional="false" />
+		<DependedModule Id="SandBoxCore" DependentVersion="v1.5.7" Optional="false" />
+		<DependedModule Id="Sandbox" DependentVersion="v1.5.7" Optional="false" />
+		<DependedModule Id="StoryMode" DependentVersion="v1.5.7" Optional="false" />
 		<DependedModule Id="CoherentWarAI" Optional="false" />
 		<DependedModule Id="TestRig.Harness" Optional="false" />
 	</DependedModules>

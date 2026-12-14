@@ -2,17 +2,17 @@
 <Module>
 	<Name value="Coherent War AI"/>
 	<Id value="CoherentWarAI"/>
-	<Version value="v1.4.8"/>
+	<Version value="v1.5.7"/>
 	<SingleplayerModule value="true"/>
 	<MultiplayerModule value="false"/>
 	<Official value="false"/>
 	<DependedModules>
-		<DependedModule Id="Native" DependentVersion="v1.4.8" Optional="false"/>
-		<DependedModule Id="SandBoxCore" DependentVersion="v1.4.8" Optional="false"/>
-		<DependedModule Id="Sandbox" DependentVersion="v1.4.8" Optional="false"/>
-		<DependedModule Id="StoryMode" DependentVersion="v1.4.8" Optional="false"/>
+		<DependedModule Id="Native" DependentVersion="v1.5.7" Optional="false"/>
+		<DependedModule Id="SandBoxCore" DependentVersion="v1.5.7" Optional="false"/>
+		<DependedModule Id="Sandbox" DependentVersion="v1.5.7" Optional="false"/>
+		<DependedModule Id="StoryMode" DependentVersion="v1.5.7" Optional="false"/>
 		<DependedModule Id="Bannerlord.MBOptionScreen" Optional="false"/>
-		<DependedModule Id="NavalDLC" DependentVersion="v1.2.8" Optional="true"/>
+		<DependedModule Id="NavalDLC" DependentVersion="v1.3.7" Optional="true"/>
 	</DependedModules>
 	<SubModules>
 		<SubModule>

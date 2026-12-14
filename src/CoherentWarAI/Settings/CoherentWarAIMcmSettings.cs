@@ -208,7 +208,7 @@ namespace CoherentWarAI.Settings
         public float BorderBase { get; set; } = GarrisonPlanner.DefaultBorderBase;
 
         [SettingPropertyInteger("Daily recruits when threatened", 1, 6, "0", Order = 3, RequireRestart = false,
-            HintText = "Vanilla allows one a day everywhere, which cannot refill a frontier garrison between raids.")]
+            HintText = "Vanilla allows one a day plus building bonuses, which cannot refill a frontier garrison between raids. Never lowers a higher vanilla allowance.")]
         [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
         public int RecruitCapMax { get; set; } = GarrisonPlanner.DefaultRecruitCapMax;
 
@@ -221,6 +221,21 @@ namespace CoherentWarAI.Settings
             HintText = "Extra garrison for the gates of a realm, on top of the border multiplier.")]
         [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
         public float ChokepointGain { get; set; } = GarrisonPlanner.DefaultChokepointGain;
+
+        [SettingPropertyBool("Border drill", Order = 6, RequireRestart = false,
+            HintText = "Garrisons of fortresses facing a kingdom at war with them train harder (extra daily troop XP, more at gateways). The owner pays for it through a higher garrison wage, and only while the clan has gold.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
+        public bool EnableBorderDrill { get; set; } = true;
+
+        [SettingPropertyInteger("Border drill XP", 0, 10, "0", Order = 7, RequireRestart = false,
+            HintText = "Daily troop XP at a perfect gateway; a plain border gets half. For comparison, the vanilla castle training ground gives +3 to +5.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
+        public int BorderDrillXp { get; set; } = GarrisonDrillPlanner.DefaultDrillXp;
+
+        [SettingPropertyFloatingInteger("Wage surcharge per drill XP", 0f, 0.5f, "0.00", Order = 8, RequireRestart = false,
+            HintText = "Share of the garrison wage added for each point of drill XP. At 0.10 and 3 XP the garrison costs 30 % more.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
+        public float BorderDrillWageSharePerXp { get; set; } = GarrisonDrillPlanner.DefaultWageSharePerXp;
 
         [SettingPropertyBool("Idle defenders hunt bandits", Order = 6, RequireRestart = false,
             HintText = "Vanilla lords never seek bandits out at all - they only fight them by walking into them. Lords held back for defence with nothing to do will now clear nearby bands, which protects villages and is how troops gain experience.")]
@@ -375,6 +390,9 @@ namespace CoherentWarAI.Settings
             target.ConsolidationBonus = ConsolidationBonus;
 
             target.EnableGarrisonThreatAwareness = EnableGarrisonThreatAwareness;
+            target.EnableBorderDrill = EnableBorderDrill;
+            target.BorderDrillXp = BorderDrillXp;
+            target.BorderDrillWageSharePerXp = BorderDrillWageSharePerXp;
             target.InteriorBase = InteriorBase;
             target.BorderBase = BorderBase;
             target.RecruitCapMax = RecruitCapMax;

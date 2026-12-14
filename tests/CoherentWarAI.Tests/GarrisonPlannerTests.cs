@@ -88,7 +88,22 @@ namespace CoherentWarAI.Tests
         public void RecruitmentCap_LetsThreatenedSettlementsRefillFaster(
             float multiplier, int vanillaCap, int maxCap, int expected)
         {
-            Assert.Equal(expected, GarrisonPlanner.RecruitmentCap(multiplier, vanillaCap, maxCap));
+            Assert.Equal((float)expected, GarrisonPlanner.RecruitmentCap(multiplier, vanillaCap, maxCap));
+        }
+
+        // Since v1.5.7 vanilla's allowance is an explained number (1 plus building
+        // effects), so it can exceed 1 and need not be whole.
+        [Theory]
+        [InlineData(2f, 2f, 3, 3f)]      // building-raised allowance still gets the boost
+        [InlineData(9f, 2f, 3, 3f)]      // ...but only up to maxCap
+        [InlineData(9f, 4f, 3, 4f)]      // buildings above maxCap are kept, never reduced
+        [InlineData(1f, 4f, 3, 4f)]      // quiet settlement keeps its building bonus
+        [InlineData(2f, 1.5f, 3, 2.5f)]  // fractional allowance is preserved, not truncated
+        [InlineData(1f, -1f, 3, 0f)]     // nonsensical vanilla input
+        public void RecruitmentCap_BuildsOnVanillasExplainedAllowance(
+            float multiplier, float vanillaCap, int maxCap, float expected)
+        {
+            Assert.Equal(expected, GarrisonPlanner.RecruitmentCap(multiplier, vanillaCap, maxCap), 4);
         }
 
         [Fact]

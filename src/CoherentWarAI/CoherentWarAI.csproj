@@ -122,6 +122,7 @@
     <Compile Include="Logic\FocusDeferral.cs" />
     <Compile Include="Logic\WriteContentionLedger.cs" />
     <Compile Include="Models\CoherentArmyManagementModel.cs" />
+    <Compile Include="Diagnostics\ErrorOnceGate.cs" />
     <Compile Include="Diagnostics\WarAiLog.cs" />
     <Compile Include="Diagnostics\WarAiStats.cs" />
     <Compile Include="Logic\ChainOfCommand.cs" />
@@ -130,10 +131,16 @@
     <Compile Include="Logic\NavalPatrolDispatch.cs" />
     <Compile Include="Logic\NavalPatrolPlanner.cs" />
     <Compile Include="Logic\GarrisonPlanner.cs" />
+    <Compile Include="Logic\GarrisonDrillPlanner.cs" />
     <Compile Include="Logic\NearbyForce.cs" />
     <Compile Include="Logic\PosturePlanner.cs" />
+    <Compile Include="Logic\PostureScoring.cs" />
+    <Compile Include="Logic\PostureCarryOver.cs" />
     <Compile Include="Logic\TargetWeights.cs" />
     <Compile Include="Models\CoherentGarrisonModel.cs" />
+    <Compile Include="Models\CoherentBorderDrill.cs" />
+    <Compile Include="Models\CoherentDailyTroopXpBonusModel.cs" />
+    <Compile Include="Models\CoherentPartyWageModel.cs" />
     <Compile Include="Models\CoherentTargetScoreModel.cs" />
     <Compile Include="Models\CommitmentStore.cs" />
     <Compile Include="Models\SettlementNeighbors.cs" />

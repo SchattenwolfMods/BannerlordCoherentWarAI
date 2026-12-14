@@ -55,6 +55,11 @@ namespace CoherentWarAI.Settings
 
         // Slice C - threat- and chokepoint-aware garrisons.
         public bool EnableGarrisonThreatAwareness = true;
+
+        // Slice G2 - border drill: extra garrison XP on an active front, paid via the garrison wage.
+        public bool EnableBorderDrill = true;
+        public int BorderDrillXp = GarrisonDrillPlanner.DefaultDrillXp;
+        public float BorderDrillWageSharePerXp = GarrisonDrillPlanner.DefaultWageSharePerXp;
         public float InteriorBase = GarrisonPlanner.DefaultInteriorBase;
         public float BorderBase = GarrisonPlanner.DefaultBorderBase;
         public float GarrisonThreatGain = GarrisonPlanner.DefaultThreatGain;

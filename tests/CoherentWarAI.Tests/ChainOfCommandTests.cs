@@ -93,7 +93,6 @@
 //   }
 
 using System;
-using System.Linq;
 using CoherentWarAI.Logic;
 using Xunit;
 
@@ -133,7 +132,7 @@ namespace CoherentWarAI.Tests
                 .WithDelegation(Domain.Naval, "marshal2", 10f);
 
             Assert.Equal("marshal2", table.HolderFor(Domain.Naval));
-            Assert.Single(table.Entries.Where(e => e.Domain == Domain.Naval));
+            Assert.Single(table.Entries, e => e.Domain == Domain.Naval);
         }
 
         [Fact]

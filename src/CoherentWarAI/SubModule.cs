@@ -15,11 +15,16 @@ namespace CoherentWarAI
         /// weekly ticks, so quitting mid-day - the normal case - would otherwise
         /// discard everything since the last one, including the very lines a player
         /// was collecting when they decided to stop and look at them.
+        ///
+        /// Also drops the posture registry and marshal set: they are static, so
+        /// they would otherwise keep the finished campaign's parties - and through
+        /// them its whole object graph - alive in the main menu.
         /// </summary>
         public override void OnGameEnd(Game game)
         {
             base.OnGameEnd(game);
             WarAiLog.Flush();
+            WarPostureBehavior.ResetCampaignState();
         }
 
         protected override void InitializeGameStarter(Game game, IGameStarter gameStarterObject)
@@ -49,6 +54,8 @@ namespace CoherentWarAI
                 // working through the vanilla chain.
                 campaignStarter.AddModel(new CoherentTargetScoreModel());
                 campaignStarter.AddModel(new CoherentGarrisonModel());
+                campaignStarter.AddModel(new CoherentDailyTroopXpBonusModel());
+                campaignStarter.AddModel(new CoherentPartyWageModel());
                 campaignStarter.AddModel(new CoherentArmyManagementModel());
 
                 // Registered in reverse of the order they must run in: the engine
