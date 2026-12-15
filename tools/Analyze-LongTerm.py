@@ -809,9 +809,13 @@ EVENTS = {
 
 
 def check_variant(run, side):
-    """Error text when the log belongs to the other side, else None (swapped lists would invert every verdict)."""
-    for item in run.events.get("start", []):
-        if item.get("variant") not in (None, side):
+    """Error text when the log belongs to the other side, or says nothing about its side, else None
+    (swapped lists would invert every verdict)."""
+    starts = run.events.get("start", [])
+    if not starts:
+        return f"{run.path}: no 'lt1 start' line, the variant is unknown"
+    for item in starts:
+        if item.get("variant") != side:
             return f"{run.path}: variant {item.get('variant')}, expected {side}"
     return None
 
@@ -1019,14 +1023,14 @@ def main(argv=None):
     except OSError as exc:
         print(f"cannot read log: {exc}", file=sys.stderr)
         return 2
+    if len(on_runs) != len(off_runs):
+        print(f"{len(on_runs)} on logs but {len(off_runs)} off logs: give the same number per side", file=sys.stderr)
+        return 2
     wrong = [w for w in [check_variant(r, args.on_variant) for r in on_runs]
              + [check_variant(r, args.off_variant) for r in off_runs] if w]
     if wrong:
         print("wrong side: " + "; ".join(wrong), file=sys.stderr)
         return 2
-    for run in on_runs + off_runs:
-        if not run.events:
-            print(f"warning: no lt1 lines in {run.path}", file=sys.stderr)
     result = analyze(on_runs, off_runs, args.gate, args.seed)
     sys.stdout.write(render(result))
     if args.json:

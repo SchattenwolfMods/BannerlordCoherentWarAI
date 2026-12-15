@@ -192,7 +192,7 @@ class CliTests(unittest.TestCase):
             paths = []
             for name in ("on1", "on2", "off1", "off2"):
                 path = os.path.join(tmp, name + ".log")
-                lines = town_map() + [L("total", day=21)]
+                lines = [L("start", day=0, variant=name[:-1])] + town_map() + [L("total", day=21)]
                 if name.startswith("off"):
                     lines += [L("owner", day=d, fief="T1", **{"from": "b", "to": "a"}, detail="x", class0="core", class_loser="core") for d in (3, 6, 9)]
                 with open(path, "w", encoding="utf-8") as handle:
@@ -207,6 +207,11 @@ class CliTests(unittest.TestCase):
             row = [r for h in data["hypotheses"] for r in h["rows"] if r["id"] == "h1.owner_changes"][0]
             self.assertEqual(row["on"], [0.0, 0.0])
             self.assertEqual(AL.main(["--on", "missing.log", "--off", paths[2]]), 2)
+            self.assertEqual(AL.main(["--on", paths[0], paths[1], "--off", paths[2]]), 2)
+
+    def test_log_without_start_line_is_refused(self):
+        run = AL.Run("x", town_map())
+        self.assertIn("no 'lt1 start' line", AL.check_variant(run, "on"))
 
     def test_other_variant_pairs_must_be_named(self):
         with tempfile.TemporaryDirectory() as tmp:
