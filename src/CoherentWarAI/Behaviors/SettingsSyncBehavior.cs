@@ -63,7 +63,13 @@ namespace CoherentWarAI.Behaviors
 
             // The log switches are read once at startup, so reflect changes here too.
             WarAiLog.VerboseScoring = CoherentWarAISettings.Current.VerboseScoreLogging;
-            WarAiLog.Diagnostics = CoherentWarAISettings.Current.DetailedDecisionLog;
+            bool detailed = CoherentWarAISettings.Current.DetailedDecisionLog;
+            if (WarAiLog.Diagnostics != detailed)
+            {
+                WarAiLog.Diagnostics = detailed;
+                // A log holding both kinds cannot be judged as either; Check-CommandLog.ps1 looks for this line.
+                WarAiLog.Write("Init", "Detailed log switched: " + detailed);
+            }
         }
     }
 }

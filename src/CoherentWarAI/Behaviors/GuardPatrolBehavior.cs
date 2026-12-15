@@ -1315,7 +1315,12 @@ namespace CoherentWarAI.Behaviors
             {
                 if (party != null)
                 {
-                    _active.Remove(party.StringId);
+                    if (_active.Remove(party.StringId))
+                    {
+                        WarAiLog.Changes.Forget("Patrol.engage:" + party.StringId);
+                        WarAiLog.Changes.Forget("Patrol.disband:" + party.StringId);
+                        WarAiLog.Changes.Forget("Patrol.incomplete:" + party.StringId);
+                    }
                 }
             }
             catch (Exception exception)

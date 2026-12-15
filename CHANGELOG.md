@@ -17,8 +17,8 @@ All notable changes to this project are documented in this file. The format foll
 - Border drill: AI clans only drill their garrisons while they own at least 10000 gold
   (vanilla stops paying AI garrisons below 8000 gold, and unpaid garrisons desert). The
   player clan still needs any gold above 0.
-- Border drill: under a garrison wage limit the drill is reduced to what the limit allows
-  instead of being dropped.
+- Border drill: under a garrison wage limit the drill is reduced to fit instead of being
+  dropped, and uses at most half of the room left under the limit, so recruitment goes on.
 - Defense panel: the drill row also shows the wage surcharge in percent, for example
   "+6 XP/day, 41 gold/day (+18 % wage)".
 - The two MCM values were renamed and reset to the new defaults: "Border drill XP"

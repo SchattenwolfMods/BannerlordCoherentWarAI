@@ -34,10 +34,24 @@ namespace CoherentWarAI.Logic
         /// </summary>
         public const int AiClanMinGold = 10000;
 
-        /// <summary>Whether the owner clan can carry the surcharged wage (player: any gold, AI: <see cref="AiClanMinGold"/>).</summary>
-        public static bool OwnerCanPay(bool ownerIsPlayerClan, int clanGold)
+        /// <summary>
+        /// Gold below which an AI clan that is already drilling stops. Lower than
+        /// <see cref="AiClanMinGold"/>, because the surcharge itself drains the purse and the
+        /// drill would otherwise flip on and off; still above vanilla's 8000.
+        /// </summary>
+        public const int AiClanStopGold = 9000;
+
+        /// <summary>
+        /// Whether the owner clan can carry the surcharged wage. Player: any gold. AI: from
+        /// <see cref="AiClanMinGold"/>, and once drilling down to <see cref="AiClanStopGold"/>.
+        /// </summary>
+        public static bool OwnerCanPay(bool ownerIsPlayerClan, int clanGold, bool wasPaying)
         {
-            return ownerIsPlayerClan ? clanGold > 0 : clanGold >= AiClanMinGold;
+            if (ownerIsPlayerClan)
+            {
+                return clanGold > 0;
+            }
+            return clanGold >= (wasPaying ? AiClanStopGold : AiClanMinGold);
         }
 
         /// <summary>
@@ -92,13 +106,17 @@ namespace CoherentWarAI.Logic
 
         /// <summary>
         /// The most drill XP up to <paramref name="drillXp"/> whose surcharged wage stays within the
-        /// wage limit; 0 when not even 1 XP fits. Reducing instead of dropping the drill keeps the
-        /// most threatened fief from training less than a quiet one.
+        /// share of the wage limit the drill may use; 0 when not even 1 XP fits. Reducing instead
+        /// of dropping the drill keeps the most threatened fief from training less than a quiet one.
+        /// Only half of the room between base wage and limit is used: vanilla recruits garrison
+        /// troops from what is left under the limit, so a drill that filled it would stop growth.
         /// </summary>
         public static int LargestXpWithinLimit(int wageLimit, float baseResult, float baseNumber, int drillXp, float perXpShare)
         {
             int xp = Math.Max(0, drillXp);
-            while (xp > 0 && !WageWithinLimit(true, wageLimit, baseResult, baseNumber, xp, perXpShare))
+            float wage = float.IsNaN(baseResult) || float.IsInfinity(baseResult) ? 0f : Math.Max(0f, baseResult);
+            int drillLimit = wage >= wageLimit ? wageLimit : (int)(wage + (wageLimit - wage) * 0.5f);
+            while (xp > 0 && !WageWithinLimit(true, drillLimit, baseResult, baseNumber, xp, perXpShare))
             {
                 xp--;
             }

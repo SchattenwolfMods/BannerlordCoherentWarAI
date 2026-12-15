@@ -155,7 +155,12 @@ namespace CoherentWarAI.Behaviors
             }
 
             List<KeyValuePair<Settlement, float>> ranked = new List<KeyValuePair<Settlement, float>>(scores);
-            ranked.Sort((a, b) => b.Value.CompareTo(a.Value));
+            // Ties are broken by id, so an unchanged list never looks like a new one.
+            ranked.Sort((a, b) =>
+            {
+                int byValue = b.Value.CompareTo(a.Value);
+                return byValue != 0 ? byValue : string.CompareOrdinal(a.Key.StringId, b.Key.StringId);
+            });
 
             if (!WarAiLog.Diagnostics)
             {
