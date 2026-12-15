@@ -21,13 +21,14 @@ namespace CoherentWarAI.Scenarios
     /// lord with ships and a pirate party there and asks the party AI model for the lord's initiative:
     /// with the guard switched off the DLC must throw (otherwise the scenario proves nothing), with it on
     /// the lord gets no target and the counter goes up by one. Against a stand-in that always throws, the
-    /// guard must let the exception through as soon as one condition of its case is missing. Then the same two parties are left to the game's own AI tick for two days: the
+    /// guard must let the exception through as soon as one condition of its case is missing. Then the game's own AI tick runs for that lord and two days pass: the
     /// campaign survives, the counter has moved and the log has at most one line per day.
     /// </summary>
     public sealed class NavalCrashGuardScenario : IScenario
     {
         private const float GridStep = 4f;
-        private const float PirateOffset = 2f;
+        // Inside the range in which a lord attacks at once (5 x 1.5), outside the one in which the battle starts (1.5).
+        private const float PirateOffset = 6f;
         private const int LiveDays = 2;
         private const string LogTag = "[Guard] ";
 
@@ -116,12 +117,17 @@ namespace CoherentWarAI.Scenarios
             int linesBefore = GuardLines();
             before = NavalInitiativeGuardModel.Caught;
             lord.SetMoveEngageParty(pirates, MobileParty.NavigationType.Naval);
+            pirates.SetMoveModeHold();
+            // The game's own AI tick of this lord (the new order asks for one), now instead of at its next turn:
+            // by then the two may be in battle.
+            lord.Ai.CheckPartyNeedsUpdate();
+            int live = NavalInitiativeGuardModel.Caught - before;
+            ctx.Check("live.caught", live > 0, "the game's own AI tick ran into the case", live + " caught");
             yield return ScenarioStep.Days(LiveDays);
 
+            ctx.Log("naval crash guard: " + (NavalInitiativeGuardModel.Caught - before - live) + " more caught in " + LiveDays + " days");
             WarAiLog.Flush();
             int lines = GuardLines() - linesBefore;
-            int live = NavalInitiativeGuardModel.Caught - before;
-            ctx.Check("live.caught", live > 0, "the game's own AI tick ran into the case", live + " caught in " + LiveDays + " days");
             ctx.Check("live.log-lines", lines >= 1 && lines <= LiveDays, "1.." + LiveDays + " " + LogTag.Trim() + " lines",
                 lines.ToString());
         }
