@@ -1,0 +1,170 @@
+"""Unit tests of tools/Analyze-LongTerm.py with synthetic logs.
+
+Run from the repo root:  python -m unittest tests/tools/test_analyze_longterm.py
+"""
+import importlib.util
+import json
+import os
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SPEC = importlib.util.spec_from_file_location("analyze_longterm", os.path.join(HERE, "..", "..", "tools", "Analyze-LongTerm.py"))
+AL = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(AL)
+
+
+def L(kind, **kv):
+    """A harness-log line carrying one lt1 event."""
+    return "12.5 scenario coherentwarai.longterm-on: lt1 " + kind + "".join(f" {k}={v}" for k, v in kv.items())
+
+
+def town_map():
+    return [
+        L("map", day=0, fief="T1", type="town", kingdom="b", **{"class": "frontier"}, gate="0.50"),
+        L("map", day=0, fief="C2", type="castle", kingdom="b", **{"class": "core"}, gate="0.00"),
+    ]
+
+
+class ParseTests(unittest.TestCase):
+    def test_parse_line_with_harness_prefix(self):
+        kind, data = AL.parse_kv(L("owner", day="1.50", fief="T1", to="-"))
+        self.assertEqual(kind, "owner")
+        self.assertEqual(data["fief"], "T1")
+        self.assertEqual(AL.num(data, "day"), 1.5)
+        self.assertIsNone(AL.num(data, "to"))
+
+    def test_other_lines_ignored(self):
+        self.assertIsNone(AL.parse_kv("3.0 Alive: day 4"))
+        run = AL.Run("x", ["noise", L("total", day=21, owner_changes=0), "more noise"])
+        self.assertEqual(run.count("total"), 1)
+        self.assertEqual(run.span, 21.0)
+
+
+class FlipTests(unittest.TestCase):
+    def test_flips_and_recapture(self):
+        lines = town_map() + [
+            L("owner", day=5, fief="T1", **{"from": "b", "to": "a"}, detail="BySiege", class0="frontier", class_loser="frontier", owner_dist=50, owner_act="army"),
+            L("owner", day=20, fief="T1", **{"from": "a", "to": "b"}, detail="BySiege", class0="frontier", class_loser="frontier", owner_dist=10, owner_act="inside"),
+            L("owner", day=100, fief="T1", **{"from": "b", "to": "a"}, detail="BySiege", class0="frontier", class_loser="core", owner_dist=500, owner_act="army"),
+            L("total", day=120),
+        ]
+        built = AL.Run("x", lines).build()
+        self.assertEqual([o["_nth"] for o in built.owner], [1, 2, 3])
+        self.assertEqual([o["_recapture"] for o in built.owner], [0, 1, 0])
+        self.assertIn("T1", built.flip_history)
+        v = built.view()
+        self.assertEqual(AL.m_h1_flipped(v), 1 * AL.YEAR / 120)
+        self.assertEqual(AL.m_h1_recapture(v), 1 * AL.YEAR / 120)
+        self.assertEqual(AL.m_h1_owner(v), 3 * AL.YEAR / 120)
+        # losses: core share by day-0 class 0, by class at the time of the loss 1/3 of the b-losses
+        self.assertEqual(AL.m_h2_core_share0(v), 0.0)
+        self.assertAlmostEqual(AL.m_h2_core_share_now(v), 1 / 3)
+        self.assertAlmostEqual(AL.m_h6_far(v), 1 / 3)
+
+
+class PairTests(unittest.TestCase):
+    def army(self, day, aid, state, target):
+        return L("army", day=day, kingdom="a", id=aid, parties=3, men=500, state=state, target=target, side="enemy")
+
+    def test_pair_pinning_and_second_strike(self):
+        lines = town_map() + [
+            L("siege-start", day=9, fief="T1", kingdom="b", besieger="a", men=600, parties=3, def_garrison=300, def_militia=50, def_lords=1, def_lord_men=50),
+            L("siege-start", day=9.5, fief="C2", kingdom="b", besieger="a", men=500, parties=2, def_garrison=80, def_militia=20, def_lords=0, def_lord_men=0),
+        ]
+        for d in (10, 11, 12):
+            lines.append(self.army(d, "h1@3", "besieging", "T1"))
+            lines.append(self.army(d, "h2@4", "assaulting" if d == 12 else "besieging", "C2"))
+        lines += [L("siege-end", day=13, fief="C2", reason="captured", duration=3.5, relieved=0), L("total", day=21)]
+        built = AL.Run("x", lines).build()
+        self.assertEqual(len(built.pairs), 1)
+        pair = built.pairs[0]
+        self.assertEqual(pair["days"], 3)
+        self.assertEqual(pair["_outcome"], "second")
+        v = built.view()
+        self.assertEqual(AL.m_h4_pairs(v), 1 * AL.YEAR / 21)
+        self.assertEqual(AL.m_h4_second(v), 1.0)
+
+    def test_no_pair_when_second_defenders_stronger(self):
+        lines = town_map() + [
+            L("siege-start", day=9, fief="T1", kingdom="b", besieger="a", men=600, parties=3, def_garrison=50, def_militia=0, def_lords=0, def_lord_men=0),
+            L("siege-start", day=9, fief="C2", kingdom="b", besieger="a", men=500, parties=2, def_garrison=300, def_militia=0, def_lords=0, def_lord_men=0),
+            self.army(10, "h1@3", "besieging", "T1"), self.army(10, "h2@4", "besieging", "C2"), L("total", day=21),
+        ]
+        self.assertEqual(len(AL.Run("x", lines).build().pairs), 0)
+
+
+class LengthTests(unittest.TestCase):
+    def test_common_span_cuts_the_longer_log(self):
+        def log(last):
+            lines = town_map()
+            for d in range(5, last + 1, 5):
+                lines.append(L("owner", day=d, fief="T1", **{"from": "b", "to": "a"}, detail="x", class0="core", class_loser="core"))
+            lines.append(L("total", day=last))
+            return lines
+
+        short, long_ = AL.Run("short", log(50)), AL.Run("long", log(100))
+        result = AL.analyze([long_], [short])
+        self.assertEqual(result["common_span_days"], 50.0)
+        self.assertTrue(any("common span" in n for n in result["notes"]))
+        row = [r for h in result["hypotheses"] for r in h["rows"] if r["id"] == "h1.owner_changes"][0]
+        self.assertEqual(row["on"], row["off"])  # same 10 changes within 50 days
+        self.assertIn("CAUTION", AL.render(result))
+
+
+class VerdictTests(unittest.TestCase):
+    def test_seeds_better_worse_same_indistinct(self):
+        self.assertEqual(AL.verdict_seeds("lower", [1, 2, 3], [11, 12, 13])[0], "better")
+        self.assertEqual(AL.verdict_seeds("higher", [1, 2, 3], [11, 12, 13])[0], "worse")
+        self.assertEqual(AL.verdict_seeds("higher", [5, 5, 5], [5, 5, 5])[0], "same")
+        # mixed signs
+        self.assertEqual(AL.verdict_seeds("lower", [1, 20, 3], [11, 12, 13])[0], "not distinguishable")
+        # same sign but the mean difference is not larger than the spread
+        self.assertEqual(AL.verdict_seeds("lower", [10, 1, 10.5], [11, 12, 11.0])[0], "not distinguishable")
+        self.assertEqual(AL.verdict_seeds("none", [1, 2, 3], [11, 12, 13])[0], "different")
+        self.assertEqual(AL.verdict_seeds("lower", [1], [2])[0], "not distinguishable")
+
+    def test_units_interval(self):
+        a = [10.0 + (i % 3) * 0.1 for i in range(30)]
+        b = [1.0 + (i % 3) * 0.1 for i in range(30)]
+        verdict, diff, ci, p = AL.verdict_units("higher", a, b)
+        self.assertEqual(verdict, "better")
+        self.assertGreater(ci[0], 0)
+        self.assertLess(p, 0.05)
+        self.assertEqual(AL.verdict_units("higher", b, a)[0], "worse")
+        noisy_a = [float(i % 7) for i in range(30)]
+        noisy_b = [float((i * 3) % 7) for i in range(30)]
+        self.assertEqual(AL.verdict_units("higher", noisy_a, noisy_b)[0], "not distinguishable")
+        self.assertEqual(AL.verdict_units("higher", [1.0, 2.0], [1.0, 2.0, 3.0])[0], "not distinguishable")
+
+    def test_units_seeded_and_repeatable(self):
+        a = [float(i % 5) for i in range(20)]
+        b = [float(i % 4) for i in range(20)]
+        self.assertEqual(AL.verdict_units("lower", a, b), AL.verdict_units("lower", a, b))
+
+
+class CliTests(unittest.TestCase):
+    def test_end_to_end_with_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name in ("on1", "on2", "off1", "off2"):
+                path = os.path.join(tmp, name + ".log")
+                lines = town_map() + [L("total", day=21)]
+                if name.startswith("off"):
+                    lines += [L("owner", day=d, fief="T1", **{"from": "b", "to": "a"}, detail="x", class0="core", class_loser="core") for d in (3, 6, 9)]
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write("\n".join(lines) + "\n")
+                paths.append(path)
+            out = os.path.join(tmp, "out.json")
+            rc = AL.main(["--on", paths[0], paths[1], "--off", paths[2], paths[3], "--json", out])
+            self.assertEqual(rc, 0)
+            with open(out, encoding="utf-8") as handle:
+                data = json.load(handle)
+            self.assertEqual(data["mode"], "seeds")
+            row = [r for h in data["hypotheses"] for r in h["rows"] if r["id"] == "h1.owner_changes"][0]
+            self.assertEqual(row["on"], [0.0, 0.0])
+            self.assertEqual(AL.main(["--on", "missing.log", "--off", paths[2]]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
