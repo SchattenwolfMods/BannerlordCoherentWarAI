@@ -63,11 +63,20 @@ realm defensive. It also feeds `CommandBehavior` (delegation) and
 #### Border drill (G2)
 Fortifications that face a kingdom at war with their owner train their garrison
 harder: `CoherentDailyTroopXpBonusModel` adds `GarrisonDrillPlanner.DrillXp` to
-vanilla's daily troop XP (`BorderDrillXp` 3 x exposure, where exposure is 0.5 at a
-plain border and 1 at a perfect gateway; 0 in the interior, in peace, or when the
-owner clan has no gold, or when the garrison has a wage limit that its base wage plus
-the surcharge would exceed - the "cannot pay" rule). The price is a surcharge on the
-garrison wage (`CoherentPartyWageModel`, +10 % per XP, so +30 % at 3 XP). It is paid:
+vanilla's daily troop XP, which vanilla applies per man and day (`BorderDrillMaxXp` x
+exposure, default max 10). Exposure = 0.2 + 0.4 x clamp01(gateway / 0.40) + 0.4 x
+clamp01(threat), rounded away from zero, at least 1: a quiet plain border gets 2, a quiet
+gateway (score from 0.40; observed maximum is about 0.44) 6, a fully threatened plain
+border 6, both 10. The threat is `PosturePlanner.FiefThreat` of
+`CoherentGarrisonModel.EstimateActiveThreat` (siege = 1), measured for all fortifications
+once per day and at session launch by `BorderDrillBehavior` and read from that map by
+the models and the panel (the wage path must not run the measurement itself). XP is 0 in
+the interior, in peace, when the owner clan cannot pay (player clan: gold above 0; AI
+clan: at least 10000 gold, because vanilla `DefaultClanFinanceModel.AddPartyExpense`
+stops paying AI garrisons below 8000 gold and unpaid garrisons desert), or when the
+garrison has a wage limit that its base wage plus the surcharge would exceed - the "cannot
+pay" rule. The price is a surcharge on the garrison wage (`CoherentPartyWageModel`,
+`BorderDrillWagePerXp` +3 % per XP, so at most +30 % at 10 XP). It is paid:
 vanilla's clan finance reads only the int `TotalWage`, which includes it. It is itemized
 as a "Border drill" line in `TotalWageExplained`, but vanilla displays that explanation
 only for the main party's wage tooltips, so for garrisons the line (and the gold per day)

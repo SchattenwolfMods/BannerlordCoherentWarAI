@@ -111,6 +111,7 @@
   <ItemGroup>
     <Compile Include="Logic\GuardPatrolPlanner.cs" />
     <Compile Include="Behaviors\BanditHuntBehavior.cs" />
+    <Compile Include="Behaviors\BorderDrillBehavior.cs" />
     <Compile Include="Behaviors\GuardPatrolBehavior.cs" />
     <Compile Include="Behaviors\ChokepointMapBehavior.cs" />
     <Compile Include="Behaviors\CommandBehavior.cs" />
