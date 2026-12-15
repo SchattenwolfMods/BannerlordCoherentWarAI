@@ -208,6 +208,18 @@ class CliTests(unittest.TestCase):
             self.assertEqual(row["on"], [0.0, 0.0])
             self.assertEqual(AL.main(["--on", "missing.log", "--off", paths[2]]), 2)
 
+    def test_other_variant_pairs_must_be_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for variant in ("noposture", "on"):
+                path = os.path.join(tmp, variant + ".log")
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write("\n".join([L("start", day=0, variant=variant)] + town_map() + [L("total", day=21)]) + "\n")
+                paths.append(path)
+            args = ["--on", paths[0], "--off", paths[1]]
+            self.assertEqual(AL.main(args), 2)
+            self.assertEqual(AL.main(args + ["--on-variant", "noposture", "--off-variant", "on"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,9 @@ per hypothesis; ``--json FILE`` also writes the numbers.
 
     python tools/Analyze-LongTerm.py --on on1.log on2.log on3.log --off off1.log off2.log off3.log --json out.json
 
+To compare another pair, e.g. posture off against the mod defaults, name what each side must carry:
+``--on-variant noposture --off-variant on``; the tables then still call the two sides on and off.
+
 Standard library only. Logs of unequal length (a crash): the common span (shortest log) is compared and
 said so. Verdicts per metric (direction table ``DIRECTION``):
 
@@ -1004,6 +1007,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--on", nargs="+", required=True, help="harness.log files of the on variant")
     parser.add_argument("--off", nargs="+", required=True, help="harness.log files of the off variant")
+    parser.add_argument("--on-variant", default="on", help="variant the --on logs must carry, e.g. noposture")
+    parser.add_argument("--off-variant", default="off", help="variant the --off logs must carry, e.g. on")
     parser.add_argument("--json", help="write the numbers to this file")
     parser.add_argument("--gate", type=float, default=0.20, help="gateway score threshold (default 0.20)")
     parser.add_argument("--seed", type=int, default=12345, help="seed of the bootstrap/permutation tests")
@@ -1014,7 +1019,8 @@ def main(argv=None):
     except OSError as exc:
         print(f"cannot read log: {exc}", file=sys.stderr)
         return 2
-    wrong = [w for w in [check_variant(r, "on") for r in on_runs] + [check_variant(r, "off") for r in off_runs] if w]
+    wrong = [w for w in [check_variant(r, args.on_variant) for r in on_runs]
+             + [check_variant(r, args.off_variant) for r in off_runs] if w]
     if wrong:
         print("wrong side: " + "; ".join(wrong), file=sys.stderr)
         return 2
