@@ -90,6 +90,21 @@ namespace CoherentWarAI.Logic
             return Math.Floor(total) <= wageLimit;
         }
 
+        /// <summary>
+        /// The most drill XP up to <paramref name="drillXp"/> whose surcharged wage stays within the
+        /// wage limit; 0 when not even 1 XP fits. Reducing instead of dropping the drill keeps the
+        /// most threatened fief from training less than a quiet one.
+        /// </summary>
+        public static int LargestXpWithinLimit(int wageLimit, float baseResult, float baseNumber, int drillXp, float perXpShare)
+        {
+            int xp = Math.Max(0, drillXp);
+            while (xp > 0 && !WageWithinLimit(true, wageLimit, baseResult, baseNumber, xp, perXpShare))
+            {
+                xp--;
+            }
+            return xp;
+        }
+
         /// <summary>Fraction added to the garrison wage for the given drill XP (never negative).</summary>
         public static float WageSurchargeFactor(int drillXp, float perXpShare)
         {

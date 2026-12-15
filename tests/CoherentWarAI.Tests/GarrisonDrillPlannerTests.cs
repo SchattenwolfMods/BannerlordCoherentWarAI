@@ -151,5 +151,16 @@ namespace CoherentWarAI.Tests
         {
             Assert.Equal(expected, GarrisonDrillPlanner.WageWithinLimit(hasLimit, limit, baseResult, baseNumber, xp, share));
         }
+
+        [Theory]
+        [InlineData(130, 10)]  // 100 * 1.30 fits exactly
+        [InlineData(129, 9)]   // one gold short: one XP less, not none
+        [InlineData(106, 2)]
+        [InlineData(102, 0)]   // not even 1 XP (103) fits
+        [InlineData(90, 0)]    // base wage alone already over the limit
+        public void WageLimit_ReducesTheDrillInsteadOfDroppingIt(int limit, int expected)
+        {
+            Assert.Equal(expected, GarrisonDrillPlanner.LargestXpWithinLimit(limit, 100f, 100f, 10, 0.03f));
+        }
     }
 }

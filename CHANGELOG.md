@@ -7,6 +7,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- Decision log: compact by default. It now holds outcomes, changes, weekly summaries and
+  errors. The line-by-line log is still available with the new MCM switch "Detailed decision
+  log" (`DetailedDecisionLog`, off by default, also for existing settings files).
 - Border drill: the daily XP per man now scales with the gateway value and with the threat
   of the fief (siege counts fully) instead of being a flat 2. Defaults: up to 10 XP, wage
   surcharge 3 % per XP (at most +30 %). A quiet plain border gets 2 XP, a quiet gateway 6,
@@ -14,6 +17,8 @@ All notable changes to this project are documented in this file. The format foll
 - Border drill: AI clans only drill their garrisons while they own at least 10000 gold
   (vanilla stops paying AI garrisons below 8000 gold, and unpaid garrisons desert). The
   player clan still needs any gold above 0.
+- Border drill: under a garrison wage limit the drill is reduced to what the limit allows
+  instead of being dropped.
 - Defense panel: the drill row also shows the wage surcharge in percent, for example
   "+6 XP/day, 41 gold/day (+18 % wage)".
 - The two MCM values were renamed and reset to the new defaults: "Border drill XP"

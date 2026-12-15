@@ -53,8 +53,8 @@ overrides of the vanilla decision models:
   vanilla castle training fields give 3 to 5). The owner pays for it through a
   "Border drill" surcharge on the garrison wage (at most +30 % with the defaults), and only
   while the clan can afford it (the player: any gold; AI clans: at least 10000 gold, since
-  vanilla stops paying AI garrisons below 8000) and the surcharged wage stays within the
-  garrison's wage limit. The surcharge is part of the paid
+  vanilla stops paying AI garrisons below 8000). Under a garrison wage limit the drill is
+  reduced to what the limit allows. The surcharge is part of the paid
   wage; it is itemized in the defense panel (vanilla's clan finance shows no line for it).
 - **Defense panel:** a "Defense" entry in the keep and castle menus of your own fiefs
   (threat, garrison against known enemies, target size, one recommendation, patrol and drill
