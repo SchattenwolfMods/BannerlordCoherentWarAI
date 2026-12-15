@@ -115,6 +115,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Ac25aDigestScenario.cs" />
+    <Compile Include="AiCrashGuardModel.cs" />
     <Compile Include="DefensePanelScenario.cs" />
     <Compile Include="GarrisonTelemetryScenario.cs" />
     <Compile Include="GuardPatrolScenario.cs" />
