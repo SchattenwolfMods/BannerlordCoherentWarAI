@@ -11,7 +11,7 @@ namespace CoherentWarAI.Scenarios
 {
     /// <summary>
     /// Long-term telemetry (T-0632): does the mod make the campaign AI wage war more coherently than
-    /// vanilla? One health scenario in three variants (on / off / nodrill, see <see cref="LongTermVariants"/>).
+    /// vanilla? One health scenario in four variants (on / off / nodrill / noposture, see <see cref="LongTermVariants"/>).
     /// Day 0: proves the variant is in force (one line with every bool setting, one check), registers the
     /// <see cref="LongTermRecorder"/> listeners and writes the map. The recorder writes its "lt1" lines through
     /// the captured context's Log until the final call, which checks that no listener threw and writes the totals.
@@ -161,5 +161,12 @@ namespace CoherentWarAI.Scenarios
         protected override LongTermVariant Variant => LongTermVariant.NoDrill;
 
         public override string Id => LongTermVariants.NoDrillId;
+    }
+
+    public sealed class LongTermNoPostureScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.NoPosture;
+
+        public override string Id => LongTermVariants.NoPostureId;
     }
 }
