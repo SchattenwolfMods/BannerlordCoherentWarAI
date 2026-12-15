@@ -219,7 +219,7 @@ namespace CoherentWarAI.Scenarios
                 .ToList();
         }
 
-        /// <summary>Puts both parties on the emptiest spot and asks the model; null when nothing was thrown.</summary>
+        /// <summary>Puts both parties on one spot after the other, emptiest first, until the model throws; null when it never does.</summary>
         private static Exception StageAndAsk(MobilePartyAIModel model, MobileParty lord, MobileParty pirates,
             List<CampaignVec2> spots)
         {
