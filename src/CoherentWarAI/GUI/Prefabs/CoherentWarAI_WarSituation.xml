@@ -1,0 +1,99 @@
+<!--
+  War situation window (slice 2): read-only overview of the player's realm on the campaign map.
+  Same skeleton and vanilla look as the defense panel (docs/design/PRINZIPIEN.md): popup frame sprites + Popup.Frame,
+  Popup.Title.Text / Popup.Description.Text, Clan.Subtitle.Text section headers, Standard.ScrollablePanel between the
+  fixed title and the fixed footer, one primary button (Popup.Done.Button) plus the corner close. No literal text:
+  every string is a view model property. Hints on buttons are children of the button (IsDisabled) so they never
+  swallow the click. The scrim is the vanilla popup dimmer (docs/design/ALLOWLIST.md).
+-->
+<Prefab>
+  <Constants>
+    <Constant Name="Popup.Done.Button.Width" BrushLayer="Default" BrushName="Popup.Done.Button" BrushValueType="Width" />
+    <Constant Name="Popup.Done.Button.Height" BrushLayer="Default" BrushName="Popup.Done.Button" BrushValueType="Height" />
+    <Constant Name="Popup.CloseButton.Width" BrushLayer="Default" BrushName="Popup.CloseButton" BrushValueType="Width" />
+    <Constant Name="Popup.CloseButton.Height" BrushLayer="Default" BrushName="Popup.CloseButton" BrushValueType="Height" />
+  </Constants>
+  <Window>
+    <Widget Id="CwaiWarSituationRoot" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent">
+      <Children>
+
+        <!--Scrim-->
+        <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteSquare_9" Color="#000000FF" AlphaFactor="0.6" />
+
+        <Widget Id="CwaiWarSituationWindow" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="800" SuggestedHeight="800" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Children>
+
+            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginTop="35" MarginRight="35">
+              <Children>
+                <ImageWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="StdAssets\Popup\canvas" />
+                <ImageWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="StdAssets\Popup\canvas_gradient" />
+
+                <!--1. Title and context line-->
+                <TextWidget Id="CwaiWarTitle" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="55" MarginTop="10" Brush="Popup.Title.Text" Text="@Title" />
+                <TextWidget Id="CwaiWarContext" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30" MarginTop="62" Brush="Popup.Description.Text" Text="@Context" />
+                <ImageWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="26" MarginTop="92" MarginLeft="-10" MarginRight="-10" Sprite="StdAssets\Popup\divider" />
+
+                <!--2. Sections: scrolls between the fixed title and the fixed footer (vanilla Standard.ScrollablePanel, Native\GUI\Prefabs\Standard\Standard.ScrollablePanel.xml, used as in SandBox\GUI\Prefabs\Tournament\Tournament.xml)-->
+                <Standard.ScrollablePanel Id="CwaiSectionScroll" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginTop="118" MarginBottom="105" MarginLeft="10" MarginRight="10" Parameter.OverlayShadowBrush="">
+                  <Children>
+                <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" MarginRight="10" StackLayout.LayoutMethod="VerticalTopToBottom">
+                  <Children>
+
+                    <!--Stance-->
+                    <TextWidget Id="CwaiSectionPosture" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" Brush="Clan.Subtitle.Text" Text="@SectionPosture" />
+                    <CoherentWarAI_DefenseBarRow Id="CwaiThreatRow" DataSource="{ThreatRow}" />
+                    <CoherentWarAI_DefenseValueRow Id="CwaiAttackersRow" DataSource="{AttackersRow}" />
+
+                    <!--Marshals-->
+                    <TextWidget Id="CwaiSectionMarshals" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="14" Brush="Clan.Subtitle.Text" Text="@SectionMarshals" />
+                    <CoherentWarAI_DefenseValueRow Id="CwaiOffenseRow" DataSource="{OffenseRow}" />
+                    <CoherentWarAI_DefenseValueRow Id="CwaiDefenseRow" DataSource="{DefenseRow}" />
+                    <CoherentWarAI_DefenseValueRow Id="CwaiNavalRow" DataSource="{NavalRow}" />
+
+                    <!--Primary enemy-->
+                    <TextWidget Id="CwaiSectionEnemy" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="14" Brush="Clan.Subtitle.Text" Text="@SectionEnemy" />
+                    <CoherentWarAI_DefenseValueRow Id="CwaiEnemyRow" DataSource="{EnemyRow}" />
+
+                    <!--Threatened fiefs-->
+                    <TextWidget Id="CwaiSectionFiefs" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="14" Brush="Clan.Subtitle.Text" Text="@SectionFiefs" />
+                    <CoherentWarAI_WarList Id="CwaiFiefList" DataSource="{Fiefs}" />
+
+                    <!--Recent sightings-->
+                    <TextWidget Id="CwaiSectionSightings" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="14" Brush="Clan.Subtitle.Text" Text="@SectionSightings" />
+                    <CoherentWarAI_WarList Id="CwaiSightingList" DataSource="{Sightings}" />
+
+                    <!--Naval patrols-->
+                    <TextWidget Id="CwaiSectionPatrols" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="14" Brush="Clan.Subtitle.Text" Text="@SectionPatrols" />
+                    <CoherentWarAI_WarList Id="CwaiPatrolList" DataSource="{Patrols}" />
+
+                  </Children>
+                </ListPanel>
+                  </Children>
+                </Standard.ScrollablePanel>
+
+                <!--3. Footer: exactly one primary button-->
+                <ButtonWidget Id="CwaiCloseButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Popup.Done.Button.Width" SuggestedHeight="!Popup.Done.Button.Height" HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="25" Brush="Popup.Done.Button" Command.Click="ExecuteClose">
+                  <Children>
+                    <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="35" VerticalAlignment="Center" MarginLeft="47" MarginRight="40" Brush="Popup.Button.Text" Text="@CloseText" />
+                    <HintWidget DataSource="{CloseHint}" IsDisabled="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                  </Children>
+                </ButtonWidget>
+
+                <ImageWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="-20" MarginTop="-20" MarginRight="-20" MarginBottom="-20" Brush="Popup.Frame" />
+              </Children>
+            </Widget>
+
+            <!--Corner close button-->
+            <ButtonWidget Id="CwaiCloseCorner" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Popup.CloseButton.Width" SuggestedHeight="!Popup.CloseButton.Height" HorizontalAlignment="Right" VerticalAlignment="Top" Brush="Popup.CloseButton" Command.Click="ExecuteClose">
+              <Children>
+                <HintWidget DataSource="{CloseHint}" IsDisabled="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+              </Children>
+            </ButtonWidget>
+
+          </Children>
+        </Widget>
+
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

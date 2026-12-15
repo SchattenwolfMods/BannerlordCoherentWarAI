@@ -2,6 +2,7 @@
 using MCM.Abstractions.Attributes;
 using MCM.Abstractions.Attributes.v2;
 using MCM.Abstractions.Base.Global;
+using MCM.Common;
 
 namespace CoherentWarAI.Settings
 {
@@ -32,6 +33,8 @@ namespace CoherentWarAI.Settings
         private const string IntelligenceGroup = "8. What the AI knows";
         private const string DiagnosticsGroup = "9. Diagnostics";
         private const string CommandGroup = "10. Chain of command";
+        private const string WarMessageGroup = "11. War messages";
+        private const string WarSituationGroup = "12. War situation window";
 
         // --- 1. Defence first -------------------------------------------------
 
@@ -388,6 +391,40 @@ namespace CoherentWarAI.Settings
         [SettingPropertyGroup(CommandGroup, GroupOrder = 9)]
         public int MaxNavalPatrolsPerRealm { get; set; } = 2;
 
+        // --- 11. War messages -------------------------------------------------
+
+        [SettingPropertyBool("War messages", Order = 0, RequireRestart = false,
+            HintText = "Short on-screen notices about your own realm's war: a newly sighted enemy army near your territory and a siege of a realm fief. Only while you belong to a kingdom; each cause is reported at most once per 24 game hours.")]
+        [SettingPropertyGroup(WarMessageGroup, GroupOrder = 10)]
+        public bool EnableWarMessages { get; set; } = true;
+
+        [SettingPropertyBool("Enemy army sighted", Order = 1, RequireRestart = false,
+            HintText = "Notice when your realm's lords sight an enemy army in or at the border of your territory. Needs \"Word travels between lords\".")]
+        [SettingPropertyGroup(WarMessageGroup, GroupOrder = 10)]
+        public bool WarMessageSighting { get; set; } = true;
+
+        [SettingPropertyBool("Fief under siege", Order = 2, RequireRestart = false,
+            HintText = "Notice when a fief of your realm is besieged. Sieges of your own clan's fiefs are already announced by the base game and are skipped here.")]
+        [SettingPropertyGroup(WarMessageGroup, GroupOrder = 10)]
+        public bool WarMessageSiege { get; set; } = true;
+
+        [SettingPropertyFloatingInteger("Minimum army strength", 0f, 3000f, "0", Order = 3, RequireRestart = false,
+            HintText = "Sighted armies weaker than this are not reported. Does not apply to sieges.")]
+        [SettingPropertyGroup(WarMessageGroup, GroupOrder = 10)]
+        public float WarMessageMinStrength { get; set; } = 300f;
+
+        // --- 12. War situation window ------------------------------------------
+
+        [SettingPropertyBool("War situation window", Order = 0, RequireRestart = false,
+            HintText = "A read-only window on the campaign map with the war situation of your own realm: stance, marshals, primary enemy, threatened fiefs, recent sightings and naval patrols. It only shows what your realm knows. Only while you belong to a kingdom.")]
+        [SettingPropertyGroup(WarSituationGroup, GroupOrder = 11)]
+        public bool EnableWarSituationWindow { get; set; } = true;
+
+        [SettingPropertyDropdown("Window key", Order = 1, RequireRestart = false,
+            HintText = "Opens and closes the war situation window on the campaign map. The default H is not bound by the base game on the map; pick Unbound to open it by no key. Other mods may use the same key.")]
+        [SettingPropertyGroup(WarSituationGroup, GroupOrder = 11)]
+        public Dropdown<string> WarSituationKey { get; set; } = new Dropdown<string>(WarSituationKeys.Choices, 1);
+
         /// <summary>
         /// Copies the page into the plain settings object the AI logic reads.
         /// Values not exposed here keep their defaults - they are derived or too
@@ -476,6 +513,14 @@ namespace CoherentWarAI.Settings
             target.MarshalCommandWeight = MarshalCommandWeight;
             target.MarshalTermDays = MarshalTermDays;
             target.MaxNavalPatrolsPerRealm = MaxNavalPatrolsPerRealm;
+
+            target.EnableWarMessages = EnableWarMessages;
+            target.WarMessageSighting = WarMessageSighting;
+            target.WarMessageSiege = WarMessageSiege;
+            target.WarMessageMinStrength = WarMessageMinStrength;
+
+            target.EnableWarSituationWindow = EnableWarSituationWindow;
+            target.WarSituationKey = WarSituationKey.SelectedValue ?? WarSituationKeys.None;
         }
     }
 }
