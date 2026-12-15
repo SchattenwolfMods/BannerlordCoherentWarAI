@@ -48,7 +48,9 @@ namespace CoherentWarAI.Models
             // limit allows - cost and benefit share both conditions.
             Clan clan = settlement.OwnerClan;
             bool ownerCanPay = clan != null
-                && GarrisonDrillPlanner.OwnerCanPay(clan == Clan.PlayerClan, clan.Gold);
+                && (clan == Clan.PlayerClan
+                    ? GarrisonDrillPlanner.OwnerCanPay(true, clan.Gold, false)
+                    : BorderDrillBehavior.IsPayingClan(clan));
 
             int xp = GarrisonDrillPlanner.DrillXp(true, true, gatewayScore, threat, ownerCanPay, settings.BorderDrillMaxXp);
             return xp > 0 ? AffordableXp(settlement, xp, settings, roster) : 0;

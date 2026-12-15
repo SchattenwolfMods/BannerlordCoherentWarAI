@@ -93,10 +93,19 @@ $rawLines = @(Get-Content -LiteralPath $LogPath)
 # no such text and are judged as before.
 # ---------------------------------------------------------------------------
 $logKindLine = $null
+$logKindSwitched = $false
 foreach ($line in $rawLines) {
     if ($line -match '^\[Init\] (CoherentWarAI active|Settings in effect)\.') {
         $logKindLine = $line
+        $logKindSwitched = $false
     }
+    elseif ($line -match '^\[Init\] Detailed log switched: ') {
+        $logKindSwitched = $true
+    }
+}
+if ($logKindSwitched) {
+    Write-Host "The detailed log was switched on or off during this campaign session ('[Init] Detailed log switched'), so the log is part compact, part detailed and this check cannot judge it. Load the save again with the switch on and play on."
+    exit 1
 }
 if (($null -ne $logKindLine) -and ($logKindLine -match 'detailed log: False\b')) {
     Write-Host "This is a compact log (the [Init] line says 'detailed log: False'), which this check cannot judge. Switch on 'Detailed decision log' under Diagnostics in the mod settings (or run on the test rig) and play again."

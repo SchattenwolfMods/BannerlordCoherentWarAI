@@ -149,6 +149,18 @@ Describe 'Check-CommandLog -ResultPath' {
         Test-Path -LiteralPath $json | Should Be $false
     }
 
+    It 'stops with one message and exit 1 when the detailed log was switched during the session' {
+        $mixed = New-FeatureOffLog 'mixed.log' @(
+            '[Init] Settings in effect. Target de-greed: True, marshal doctrine: True, chain of command: True, naval orders: True, detailed log: True'
+            $foChain
+            '[Init] Detailed log switched: False'
+        )
+        $out = @(& powershell -NoProfile -File $script:checker -LogPath $mixed -Mode WarSails -MinDays 3)
+        $LASTEXITCODE | Should Be 1
+        $out.Count | Should Be 1
+        $out[0] | Should Match 'switched on or off'
+    }
+
     It 'judges a log whose init lines end in detailed log: True like any other' {
         $detailed = New-FeatureOffLog 'detailed.log' @(
             '[Init] CoherentWarAI active. Target de-greed: True, marshal doctrine: False, chain of command: True, detailed log: True'

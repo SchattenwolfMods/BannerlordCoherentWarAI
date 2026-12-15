@@ -73,9 +73,11 @@ once per day and at session launch by `BorderDrillBehavior` and read from that m
 the models and the panel (the wage path must not run the measurement itself). XP is 0 in
 the interior, in peace, when the owner clan cannot pay (player clan: gold above 0; AI
 clan: at least 10000 gold, because vanilla `DefaultClanFinanceModel.AddPartyExpense`
-stops paying AI garrisons below 8000 gold and unpaid garrisons desert). Under a
-garrison wage limit the XP is reduced to the most the limit still pays for (0 when not even
-1 XP fits). The price is a surcharge on the garrison wage (`CoherentPartyWageModel`,
+stops paying AI garrisons below 8000 gold and unpaid garrisons desert). An AI
+clan that is drilling keeps on down to 9000 gold, and the decision is made once a day, so XP
+and wage rest on the same purse. Under a garrison wage limit the surcharge may use at most
+half of the room between base wage and limit (vanilla recruits from what is left), and the
+XP is reduced to fit, 0 when not even 1 XP does. The price is a surcharge on the garrison wage (`CoherentPartyWageModel`,
 `BorderDrillWagePerXp` +3 % per XP, so at most +30 % at 10 XP). It is paid:
 vanilla's clan finance reads only the int `TotalWage`, which includes it. It is itemized
 as a "Border drill" line in `TotalWageExplained`, but vanilla displays that explanation

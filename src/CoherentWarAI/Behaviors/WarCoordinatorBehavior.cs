@@ -211,7 +211,7 @@ namespace CoherentWarAI.Behaviors
                 // detailed log keeps the daily line the test tools parse.
                 if (WarAiLog.IsNews(FocusKey(kingdom), best.StringId))
                 {
-                    WarAiLog.Write("Focus", string.Format(
+                    WarAiLog.WriteEvent("Focus", string.Format(
                         "{0} concentrates on {1} (strength {2:F0}, {3} shared borders) out of {4} wars",
                         kingdom.Name, best.Name, bestStrength, bestContact, enemies.Count));
                 }

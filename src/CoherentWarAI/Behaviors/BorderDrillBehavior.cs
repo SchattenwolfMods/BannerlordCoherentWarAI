@@ -24,9 +24,26 @@ namespace CoherentWarAI.Behaviors
         // Published by reference swap once complete; readers never see a half-built map.
         private static Dictionary<Settlement, float> _threats = new Dictionary<Settlement, float>();
 
-        /// <summary>Fief threat as of the last daily pass (<see cref="PosturePlanner.FiefThreat"/> semantics), 0 when unknown.</summary>
+        // AI clans that can afford the drill, decided once a day so the XP and the wage of a
+        // day never rest on different purses.
+        private static HashSet<Clan> _payingClans = new HashSet<Clan>();
+
+        /// <summary>Whether this AI clan could afford the drill at the last daily pass.</summary>
+        public static bool IsPayingClan(Clan clan)
+        {
+            return clan != null && _payingClans.Contains(clan);
+        }
+
+        /// <summary>
+        /// Fief threat as of the last daily pass (<see cref="PosturePlanner.FiefThreat"/> semantics),
+        /// 0 when unknown. A siege counts at once: it is a plain property, not a measurement.
+        /// </summary>
         public static float GetThreat(Settlement settlement)
         {
+            if (settlement != null && settlement.IsUnderSiege)
+            {
+                return 1f;
+            }
             return settlement != null && _threats.TryGetValue(settlement, out float threat) ? threat : 0f;
         }
 
@@ -34,6 +51,7 @@ namespace CoherentWarAI.Behaviors
         internal static void ResetCampaignState()
         {
             _threats = new Dictionary<Settlement, float>();
+            _payingClans = new HashSet<Clan>();
         }
 
         public override void RegisterEvents()
@@ -59,12 +77,24 @@ namespace CoherentWarAI.Behaviors
             if (settings == null || !settings.EnableBorderDrill || settings.BorderDrillMaxXp <= 0)
             {
                 // Switched off: keep nothing, the readers fall back to 0.
-                if (_threats.Count > 0)
+                if (_threats.Count > 0 || _payingClans.Count > 0)
                 {
-                    _threats = new Dictionary<Settlement, float>();
+                    ResetCampaignState();
                 }
                 return;
             }
+
+            HashSet<Clan> paying = new HashSet<Clan>();
+            foreach (Clan clan in Clan.All)
+            {
+                // Clan.Gold reads the leader's purse.
+                if (clan != null && clan != Clan.PlayerClan && !clan.IsEliminated && clan.Leader != null
+                    && GarrisonDrillPlanner.OwnerCanPay(false, clan.Gold, _payingClans.Contains(clan)))
+                {
+                    paying.Add(clan);
+                }
+            }
+            _payingClans = paying;
 
             Dictionary<Settlement, float> threats = new Dictionary<Settlement, float>();
             foreach (Settlement settlement in Settlement.All)
@@ -77,7 +107,7 @@ namespace CoherentWarAI.Behaviors
                 try
                 {
                     bool underSiege = settlement.IsUnderSiege;
-                    bool atWar = settlement.MapFaction is Kingdom kingdom && kingdom.FactionsAtWarWith.Count > 0;
+                    bool atWar = settlement.MapFaction != null && settlement.MapFaction.FactionsAtWarWith.Count > 0;
                     float active = 0f;
                     if (!underSiege && atWar)
                     {

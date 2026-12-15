@@ -100,15 +100,18 @@ namespace CoherentWarAI.Tests
         }
 
         [Theory]
-        [InlineData(true, 1, true)]
-        [InlineData(true, 0, false)]
-        [InlineData(true, -50, false)]
-        [InlineData(false, 9999, false)]
-        [InlineData(false, 10000, true)]
-        [InlineData(false, 250000, true)]
-        public void OwnerCanPay_PlayerNeedsGold_AiNeedsTheMargin(bool player, int gold, bool expected)
+        [InlineData(true, 1, false, true)]
+        [InlineData(true, 0, false, false)]
+        [InlineData(true, -50, true, false)]
+        [InlineData(false, 9999, false, false)]
+        [InlineData(false, 10000, false, true)]
+        [InlineData(false, 250000, false, true)]
+        [InlineData(false, 9999, true, true)]    // already drilling: holds down to 9000
+        [InlineData(false, 9000, true, true)]
+        [InlineData(false, 8999, true, false)]
+        public void OwnerCanPay_PlayerNeedsGold_AiNeedsTheMargin(bool player, int gold, bool wasPaying, bool expected)
         {
-            Assert.Equal(expected, GarrisonDrillPlanner.OwnerCanPay(player, gold));
+            Assert.Equal(expected, GarrisonDrillPlanner.OwnerCanPay(player, gold, wasPaying));
         }
 
         [Fact]
@@ -153,10 +156,11 @@ namespace CoherentWarAI.Tests
         }
 
         [Theory]
-        [InlineData(130, 10)]  // 100 * 1.30 fits exactly
-        [InlineData(129, 9)]   // one gold short: one XP less, not none
-        [InlineData(106, 2)]
-        [InlineData(102, 0)]   // not even 1 XP (103) fits
+        [InlineData(162, 10)]  // half of the room of 62 is 31: 10 XP cost 30
+        [InlineData(158, 9)]   // 29: one XP less, not none
+        [InlineData(114, 2)]   // 7: 2 XP cost 6
+        [InlineData(104, 0)]   // 2: not even 1 XP (3) fits
+        [InlineData(100, 0)]   // no room at all
         [InlineData(90, 0)]    // base wage alone already over the limit
         public void WageLimit_ReducesTheDrillInsteadOfDroppingIt(int limit, int expected)
         {

@@ -133,7 +133,7 @@ namespace CoherentWarAI.Behaviors
                 _lastHiddenCount = hidden;
                 if (hidden > 0)
                 {
-                    WarAiLog.Write("MapMarker", string.Format(
+                    WarAiLog.WriteEvent("MapMarker", string.Format(
                         "marking {0} unscouted enemy settlements; {1} more exist but are left unmarked (cap {2})",
                         marked.Count, hidden, MaxMarkers));
                 }
