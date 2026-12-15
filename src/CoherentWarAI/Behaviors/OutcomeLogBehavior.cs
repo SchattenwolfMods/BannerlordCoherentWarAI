@@ -43,12 +43,20 @@ namespace CoherentWarAI.Behaviors
                 return;
             }
 
-            WarAiLog.Write("Outcome", string.Format("{0}: {1} changed hands, {2} -> {3} ({4})",
-                WarAiLog.GameDate(),
-                settlement.Name,
-                oldOwner?.MapFaction?.Name?.ToString() ?? "nobody",
-                newOwner?.MapFaction?.Name?.ToString() ?? "nobody",
-                detail));
+            IFaction oldRealm = oldOwner?.MapFaction;
+            IFaction newRealm = newOwner?.MapFaction;
+            if (oldRealm != null && oldRealm == newRealm)
+            {
+                // A fief granted to another clan of the same realm: the map has not moved.
+                WarAiLog.Write("Outcome", string.Format("{0}: {1} stays with {2}, new holder {3} -> {4} ({5})",
+                    WarAiLog.GameDate(), settlement.Name, newRealm.Name, oldOwner.Clan?.Name, newOwner.Clan?.Name, detail));
+            }
+            else
+            {
+                WarAiLog.Write("Outcome", string.Format("{0}: {1} changed hands, {2} -> {3} ({4})",
+                    WarAiLog.GameDate(), settlement.Name,
+                    oldRealm?.Name?.ToString() ?? "nobody", newRealm?.Name?.ToString() ?? "nobody", detail));
+            }
             WarAiLog.Flush();
         }
 
