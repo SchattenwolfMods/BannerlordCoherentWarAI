@@ -90,3 +90,7 @@ Not recorded: the "within 1.5 travel days and closing in" trigger without a targ
 ### Log volume
 
 Estimate for 252 days: about 25 armies x 252 days x 130 bytes (army lines) = 0.8 MB, battles and sieges a few hundred KB, month/lords/troops/drill lines 12 months x 8 kingdoms x 4 lines x 250 bytes = 0.1 MB, threat lines under 0.3 MB: 1.5 to 3 MB, well below 10 MB. Cost per game day: one pass over all lord parties x all fortifications (about 250 x 100 distance computations) plus one wage explanation per garrison; hourly: one pass over the lord parties for threat detection plus the friendly lords of fiefs with an open episode.
+
+### Analyzer
+
+`tools/Analyze-LongTerm.py --on <logs> --off <logs> [--json out.json] [--gate 0.20]` (Python 3, standard library) turns the `lt1` lines of one or more harness logs per side into one Markdown table per hypothesis (H1 back-and-forth, H2 core defended, H3 bigger battles at chokepoints, H4 pinning plus second strike, H5 posture, H6 owner attachment, H7 pre-siege reinforcement, context, P4 to P6). The direction that counts as "better" is the `DIRECTION` table in the script. Tests: `python -m unittest tests/tools/test_analyze_longterm.py`.
