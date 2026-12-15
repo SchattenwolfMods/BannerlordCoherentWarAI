@@ -1,5 +1,7 @@
 <!--
-  Defense panel: label, fill bar and right-aligned value in one row, hint over the whole row.
+  Defense panel: label, fill bar and right-aligned value in one row, hint over the row.
+  The hint has a fixed height: a StretchToParent hint inside a CoverChildren row makes Gauntlet measure the row
+  as tall as the scroll view (only the first row was visible).
   Data source: DefenseRowVM (Fill is 0..1). The bar is the Clan screen's renown bar
   (SandBox\GUI\Prefabs\Clan\ClanScreen.xml, sprites Clan\progress_bar, _glow, _frame in category ui_clan,
   loaded by DefensePanelLauncher).
@@ -32,7 +34,7 @@
             <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" MarginLeft="10" Brush="Clan.Stat.Value.Text" Brush.TextHorizontalAlignment="Right" Text="@Value" />
           </Children>
         </ListPanel>
-        <HintWidget DataSource="{Hint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+        <HintWidget DataSource="{Hint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="27" VerticalAlignment="Top" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
       </Children>
     </Widget>
   </Window>
