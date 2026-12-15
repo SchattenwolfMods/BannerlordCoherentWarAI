@@ -75,14 +75,15 @@ Raw events go through the day-0 `ctx.Log`, which stays usable from listeners (it
 | Kind | Fields |
 |------|--------|
 | `start` | `variant forts days unit_per_hour` |
-| `settings` | `variant` then every bool setting `Name=0|1` (day 0) |
+| `settings` | `variant` then every bool setting `Name=0|1` (day 0 and at the end) |
+| `values` | every numeric setting `Name=value` (day 0 and at the end); the long-term variants start from the page defaults, not from what is saved on the PC |
 | `map` | day 0, one per fortification: `fief type(town/castle) kingdom class(core/frontier) gate` (gate = score of the mod's `ChokepointAnalyzer`, recomputed here with the same algorithm; refreshed monthly for `battle`, not re-logged) |
 | `owner` | `day fief from from_clan to to_clan detail class0 class_loser gate owner_dist owner_act` (`class_loser` = core/frontier for the losing kingdom just before the change; `owner_*` = old owner's party distance and activity at that moment) |
 | `siege-start` | `day fief owner_clan kingdom besieger men parties def_garrison def_militia def_lords def_lord_men owner_dist owner_act` |
 | `siege-relief` | `day fief how(field-force/siege-outside) by after` (first own-side field force targeting the fief within 6 h travel, or a siege-outside map event; `after` = days since siege start) |
-| `siege-end` | `day fief reason(captured/lifted) duration relieved` |
+| `siege-end` | `day fief reason(captured/lifted) duration relieved`; written up to 2 h late, `day` is the real end |
 | `battle` | map event ended, both sides > 0 men, at least one side a kingdom's lord party, >= 100 men: `day type att def att_men def_men winner fief dist gate ftype fclass` (fief = nearest fortification; sides: att/def kingdoms at start) |
-| `army` | daily, per living kingdom army: `day kingdom id parties men state target side` (id = leader id @ creation day; state rules in the code comment of `ArmyState`; side = own/enemy/other/none) |
+| `army` | daily, per living kingdom army: `day kingdom id parties men state target side beh waiting` (beh = the leader's behavior, waiting = the army still waits for members; id = leader id @ creation day; state rules in the code comment of `ArmyState`; side = own/enemy/other/none) |
 | `army-created` | `day kingdom id leader parties men target side type gathering called=hero:distLeader:distTarget,...` |
 | `army-depart` | the army left the gathering state: `day kingdom id gather_days men parties` |
 | `army-gone` | `day kingdom id reason lifetime took_part` |
@@ -92,7 +93,7 @@ Raw events go through the day-0 `ctx.Log`, which stays usable from listeners (it
 | `troops` | monthly average per kingdom: `field_own field_enemy field_other` (men of lord parties by owner of the nearest fortification), `enemy_dist` (men-weighted), `garrison militia` |
 | `drill` | monthly per kingdom: `surcharge wage share clan_days_under_8000 clans_under_8000`. `CoherentPartyWageModel.BaseTotalWage` is internal, so the surcharge is the "Border drill" line of `garrisonParty.TotalWageExplained` (public; the number is already gold), wage = its result; only AI-owned fortifications |
 | `player` | monthly: `day alive prisoner in_event party_men party_active` |
-| `total` | monthly and at the end (`final=1`): counts so far (`owner_changes flipped2 sieges_started sieges_captured sieges_lifted battles armies_created armies_gone episodes exceptions`) |
+| `total` | monthly and at the end (`final=1`): counts so far, changes inside a kingdom not counted as owner changes (`owner_changes flipped2 sieges_started sieges_captured sieges_lifted battles armies_created armies_gone episodes exceptions`) |
 | `threat-start` | pre-siege reinforcement (the player never fights here, so only AI against AI is measured). A hostile army or lord party group of >= 100 men, at least half of the men inside the fief, whose army target / besiege behaviour is a fortification of a kingdom it is at war with, starts an episode: `day ep fief kingdom owner_clan owner besieger hostile men dist eta_h def_garrison def_militia def_lords def_lord_men lords owner_dist owner_act gate class0` (`lords` = lord parties of the defending kingdom) |
 | `threat-lord` | at the end of the episode, one line per friendly lord that headed for the fief (target, defend/goto behaviour, or army target) or entered it: `ep fief hero clan owner owner_clan men dist0 react_h entered enter_h phase(before/during/none)` (`owner` = leader of the owning clan; hours counted from episode start; lords inside at the start are defenders and not listed) |
 | `threat-end` | `day ep fief reason(hostile-left/timeout/siege-captured/siege-lifted) dur_h siege siege_h pre_lords pre_men siege_lords siege_men def_start def_siege outcome`. The episode ends 12 h after the last hostile sighting (not while besieged), after 10 days without siege, or when the siege ends; a siege without earlier episode opens one at its start |

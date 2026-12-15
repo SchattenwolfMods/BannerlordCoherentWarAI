@@ -10,10 +10,10 @@ per hypothesis; ``--json FILE`` also writes the numbers.
 Standard library only. Logs of unequal length (a crash): the common span (shortest log) is compared and
 said so. Verdicts per metric (direction table ``DIRECTION``):
 
-* several logs per side (seeds): the per-seed values are paired by order; better/worse only when all
-  paired differences (on - off) point the same way and the mean difference is larger than the standard
-  deviation of the paired differences (seed-to-seed spread); all differences zero = same; else not
-  distinguishable.
+* several logs per side (seeds), at least 3: better/worse only when the ranges do not overlap (every run
+  of one side above every run of the other; by chance alone that happens in 2 of 20 cases with 3 + 3
+  runs); overlapping ranges with medians within 10 % = same; else not distinguishable. Runs are not
+  compared seed by seed: a campaign diverges within days, so a shared seed does not make a pair.
 * one log per side: the run is cut into samples (kingdom x season of 21 days) and the metric is computed
   per sample; seeded bootstrap interval of the mean difference; interval includes zero = not
   distinguishable. One campaign per side is ONE sample of history, whatever the interval says.
@@ -165,12 +165,17 @@ class Built:
         def keep(items):
             return [i for i in items if num(i, "day", 0.0) <= upto]
 
-        # owner changes, annotated with the n-th change of the fief and recapture within 30 days
+        # changes of kingdom, annotated with the n-th change of the fief and recapture within 30 days.
+        # An award inside the kingdom (a king's decision after a capture) is no back-and-forth: awards only.
         self.owner = []
+        self.awards = []
         last_by_fief = defaultdict(list)
         for item in sorted(keep(ev.get("owner", [])), key=lambda i: num(i, "day", 0.0)):
             fief = item.get("fief")
             day = num(item, "day", 0.0)
+            if item.get("from") == item.get("to"):
+                self.awards.append(dict(item, _day=day, _k=item.get("from", "-")))
+                continue
             history = last_by_fief[fief]
             rec = dict(item)
             rec["_day"] = day
@@ -673,7 +678,7 @@ def c_created(v):
 
 HYPOTHESES = [
     ("H1 back-and-forth", [
-        ("h1.owner_changes", "owner changes per year", m_h1_owner),
+        ("h1.owner_changes", "changes of kingdom per year", m_h1_owner),
         ("h1.flipped2", "fiefs flipped 2+ times (per year)", m_h1_flipped),
         ("h1.recapture30", "recaptures within 30 days (per year)", m_h1_recapture),
     ]),
@@ -785,8 +790,13 @@ def verdict_seeds(direction, ons, offs):
     spread = statistics.stdev(diffs)
     if all(d == 0 for d in diffs):
         return "same", md, spread, ""
-    if (all(d > 0 for d in diffs) or all(d < 0 for d in diffs)) and abs(md) > spread:
+    on = [a for a, _ in pairs]
+    off = [b for _, b in pairs]
+    if len(pairs) >= 3 and (min(on) > max(off) or max(on) < min(off)):
         return _orient(direction, md), md, spread, ""
+    mon, moff = statistics.median(on), statistics.median(off)
+    if abs(mon - moff) <= 0.10 * max(abs(mon), abs(moff)):
+        return "same", md, spread, ""
     return "not distinguishable", md, spread, ""
 
 

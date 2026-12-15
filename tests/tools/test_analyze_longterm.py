@@ -45,6 +45,7 @@ class FlipTests(unittest.TestCase):
     def test_flips_and_recapture(self):
         lines = town_map() + [
             L("owner", day=5, fief="T1", **{"from": "b", "to": "a"}, detail="BySiege", class0="frontier", class_loser="frontier", owner_dist=50, owner_act="army"),
+            L("owner", day=5.5, fief="T1", **{"from": "a", "to": "a"}, detail="ByKingDecision", class0="frontier", class_loser="frontier", owner_dist=0, owner_act="inside"),
             L("owner", day=20, fief="T1", **{"from": "a", "to": "b"}, detail="BySiege", class0="frontier", class_loser="frontier", owner_dist=10, owner_act="inside"),
             L("owner", day=100, fief="T1", **{"from": "b", "to": "a"}, detail="BySiege", class0="frontier", class_loser="core", owner_dist=500, owner_act="army"),
             L("total", day=120),
@@ -119,8 +120,11 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(AL.verdict_seeds("higher", [5, 5, 5], [5, 5, 5])[0], "same")
         # mixed signs
         self.assertEqual(AL.verdict_seeds("lower", [1, 20, 3], [11, 12, 13])[0], "not distinguishable")
-        # same sign but the mean difference is not larger than the spread
-        self.assertEqual(AL.verdict_seeds("lower", [10, 1, 10.5], [11, 12, 11.0])[0], "not distinguishable")
+        # separated although the spread is large; overlapping ranges although every pair points the same way
+        self.assertEqual(AL.verdict_seeds("lower", [10, 1, 10.5], [11, 12, 11.0])[0], "better")
+        self.assertEqual(AL.verdict_seeds("lower", [1, 11, 21], [2, 16, 30])[0], "not distinguishable")
+        # overlapping ranges, medians within 10 %
+        self.assertEqual(AL.verdict_seeds("lower", [8, 10, 12], [9, 10.5, 11])[0], "same")
         self.assertEqual(AL.verdict_seeds("none", [1, 2, 3], [11, 12, 13])[0], "different")
         self.assertEqual(AL.verdict_seeds("lower", [1], [2])[0], "not distinguishable")
 

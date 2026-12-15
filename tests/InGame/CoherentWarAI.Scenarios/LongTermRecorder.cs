@@ -472,6 +472,7 @@ namespace CoherentWarAI.Scenarios
             {
                 if (_started)
                 {
+                    FinishEndedSieges(true);
                     WriteTotal(true);
                 }
             });
@@ -490,15 +491,24 @@ namespace CoherentWarAI.Scenarios
             Clan oldClan = oldOwner == null ? null : oldOwner.Clan;
             Clan newClan = newOwner == null ? null : newOwner.Clan;
             IFaction oldFaction = FactionOf(oldClan);
-            _ownerChanges++;
-            int count;
-            _flips.TryGetValue(settlement, out count);
-            _flips[settlement] = count + 1;
+            if (oldFaction != FactionOf(newClan))
+            {
+                // An award inside the kingdom is logged below but is no change of kingdom.
+                _ownerChanges++;
+                int count;
+                _flips.TryGetValue(settlement, out count);
+                _flips[settlement] = count + 1;
+            }
 
             SiegeRec rec;
             if (_sieges.TryGetValue(settlement, out rec))
             {
                 rec.OwnerChanged = true;
+            }
+
+            if (_ended.TryGetValue(settlement, out rec) && newClan != null && FactionOf(newClan) == rec.Besieger)
+            {
+                FinishSiege(rec, true);
             }
 
             Emit(new Ln("owner").F("day", DayNow()).S("fief", settlement.StringId)
@@ -519,9 +529,15 @@ namespace CoherentWarAI.Scenarios
             public double StartDay;
             public bool Relief;
             public bool OwnerChanged;
+            public double EndDay;
+            public double EndH;
         }
 
         private readonly Dictionary<Settlement, SiegeRec> _sieges = new Dictionary<Settlement, SiegeRec>();
+
+        // Ended sieges waiting for their outcome: the game raises the siege-ended event before it hands the
+        // fief over, so "lifted" is only certain once no owner change followed.
+        private readonly Dictionary<Settlement, SiegeRec> _ended = new Dictionary<Settlement, SiegeRec>();
 
         private void OnSiegeStarted(SiegeEvent siege)
         {
@@ -540,6 +556,12 @@ namespace CoherentWarAI.Scenarios
             }
 
             IFaction besieger = siege.BesiegerCamp.LeaderParty == null ? null : siege.BesiegerCamp.LeaderParty.MapFaction;
+            SiegeRec previous;
+            if (_ended.TryGetValue(s, out previous))
+            {
+                FinishSiege(previous, false);
+            }
+
             var rec = new SiegeRec { Fief = s, Besieger = besieger, StartDay = DayNow() };
             _sieges[s] = rec;
             _siegesStarted++;
@@ -564,7 +586,37 @@ namespace CoherentWarAI.Scenarios
             }
 
             _sieges.Remove(s);
-            bool captured = rec.OwnerChanged || (rec.Besieger != null && s.MapFaction == rec.Besieger);
+            rec.EndDay = DayNow();
+            rec.EndH = HoursNow();
+            _ended[s] = rec;
+            if (rec.OwnerChanged || (rec.Besieger != null && s.MapFaction == rec.Besieger))
+            {
+                FinishSiege(rec, true);
+            }
+        }
+
+        private void FinishEndedSieges(bool all)
+        {
+            if (_ended.Count == 0)
+            {
+                return;
+            }
+
+            double nowH = HoursNow();
+            foreach (SiegeRec rec in new List<SiegeRec>(_ended.Values))
+            {
+                if (all || nowH - rec.EndH >= 1.0)
+                {
+                    FinishSiege(rec, rec.Besieger != null && rec.Fief.MapFaction == rec.Besieger);
+                }
+            }
+        }
+
+        /// <summary>Writes the outcome of an ended siege, with the time at which it ended.</summary>
+        private void FinishSiege(SiegeRec rec, bool captured)
+        {
+            Settlement s = rec.Fief;
+            _ended.Remove(s);
             if (captured)
             {
                 _siegesCaptured++;
@@ -574,9 +626,9 @@ namespace CoherentWarAI.Scenarios
                 _siegesLifted++;
             }
 
-            Emit(new Ln("siege-end").F("day", DayNow()).S("fief", s.StringId).S("reason", captured ? "captured" : "lifted")
-                .F("duration", DayNow() - rec.StartDay).B("relieved", rec.Relief));
-            OnSiegeEndedThreat(s, captured);
+            Emit(new Ln("siege-end").F("day", rec.EndDay).S("fief", s.StringId).S("reason", captured ? "captured" : "lifted")
+                .F("duration", rec.EndDay - rec.StartDay).B("relieved", rec.Relief));
+            OnSiegeEndedThreat(s, captured, rec.EndDay, rec.EndH);
         }
 
         private void MarkRelief(SiegeRec rec, string how, MobileParty by)
@@ -723,21 +775,26 @@ namespace CoherentWarAI.Scenarios
 
         private void OnHourly()
         {
-            CheckReliefHourly();
-            HourlyArmies();
-            HourlyThreats();
+            // One guard per stage: an exception in one must not cost the others their data.
+            Guard("hourly-ended", () => FinishEndedSieges(false));
+            Guard("hourly-relief", CheckReliefHourly);
+            Guard("hourly-armies", HourlyArmies);
+            Guard("hourly-threats", HourlyThreats);
         }
 
         private void OnDaily()
         {
             DailyTicks++;
-            DailyWhereabouts();
-            DailyDrill();
-            DailyArmies();
+            Guard("daily-whereabouts", DailyWhereabouts);
+            Guard("daily-drill", DailyDrill);
+            Guard("daily-armies", DailyArmies);
             if (DailyTicks % MonthDays == 0)
             {
-                ComputeGateways();
-                WriteMonth();
+                Guard("month-gateways", ComputeGateways);
+                Guard("month", WriteMonth);
+                Guard("month-averages", WriteMonthlyAccumulators);
+                Guard("month-player", WritePlayer);
+                Guard("month-total", () => WriteTotal(false));
             }
         }
 
@@ -807,10 +864,6 @@ namespace CoherentWarAI.Scenarios
                     .I("wars", wars).I("garrison_sum", (long)garSum).F("garrison_median", Median(garrisons), "F0")
                     .I("clans", golds.Count).F("gold_median", Median(golds), "F0").I("clans_under_8000", under));
             }
-
-            WriteMonthlyAccumulators();
-            WritePlayer();
-            WriteTotal(false);
         }
 
         private void WriteTotal(bool final)

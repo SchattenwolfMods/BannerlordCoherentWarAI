@@ -172,7 +172,9 @@ namespace CoherentWarAI.Scenarios
                         Settlement target = ArmyTarget(a);
                         Emit(new Ln("army").F("day", day).S("kingdom", k.StringId).S("id", rec.Id).I("parties", a.Parties.Count)
                             .I("men", a.TotalManCount).S("state", ArmyState(a, k, target)).S("target", Id(target))
-                            .S("side", TargetSide(k, target)));
+                            .S("side", TargetSide(k, target))
+                            .S("beh", a.LeaderParty == null ? "-" : a.LeaderParty.DefaultBehavior.ToString())
+                            .B("waiting", a.IsWaitingForArmyMembers()));
                     });
                 }
             }
@@ -415,17 +417,22 @@ namespace CoherentWarAI.Scenarios
 
         private void TickEpisode(Episode ep, double nowH)
         {
+            if (_ended.ContainsKey(ep.Fief))
+            {
+                return; // siege over, outcome pending: whoever arrives now is not a reaction to it
+            }
+
             if (!ep.Sieged)
             {
                 if (nowH - ep.StartH > ThreatMaxHours)
                 {
-                    EndEpisode(ep, "timeout", "none", nowH);
+                    EndEpisode(ep, "timeout", "none", DayNow(), nowH);
                     return;
                 }
 
                 if (nowH - ep.LastHostileH > ThreatHysteresisHours)
                 {
-                    EndEpisode(ep, "hostile-left", "none", nowH);
+                    EndEpisode(ep, "hostile-left", "none", DayNow(), nowH);
                     return;
                 }
             }
@@ -520,16 +527,16 @@ namespace CoherentWarAI.Scenarios
             ep.DefAtSiege = d.Total;
         }
 
-        private void OnSiegeEndedThreat(Settlement s, bool captured)
+        private void OnSiegeEndedThreat(Settlement s, bool captured, double endDay, double endH)
         {
             Episode ep;
             if (_episodes.TryGetValue(s, out ep))
             {
-                EndEpisode(ep, captured ? "siege-captured" : "siege-lifted", captured ? "captured" : "lifted", HoursNow());
+                EndEpisode(ep, captured ? "siege-captured" : "siege-lifted", captured ? "captured" : "lifted", endDay, endH);
             }
         }
 
-        private void EndEpisode(Episode ep, string reason, string outcome, double nowH)
+        private void EndEpisode(Episode ep, string reason, string outcome, double endDay, double endH)
         {
             _episodes.Remove(ep.Fief);
             foreach (LordRec r in ep.Lords.Values)
@@ -540,8 +547,8 @@ namespace CoherentWarAI.Scenarios
                     .S("phase", r.Phase));
             }
 
-            Emit(new Ln("threat-end").F("day", DayNow()).I("ep", ep.No).S("fief", ep.Fief.StringId).S("reason", reason)
-                .F("dur_h", nowH - ep.StartH, "F0").B("siege", ep.Sieged).F("siege_h", ep.Sieged ? ep.SiegeH : -1, "F0")
+            Emit(new Ln("threat-end").F("day", endDay).I("ep", ep.No).S("fief", ep.Fief.StringId).S("reason", reason)
+                .F("dur_h", endH - ep.StartH, "F0").B("siege", ep.Sieged).F("siege_h", ep.Sieged ? ep.SiegeH : -1, "F0")
                 .I("pre_lords", ep.PreLords).I("pre_men", ep.PreMen).I("siege_lords", ep.SiegeLords).I("siege_men", ep.SiegeMen)
                 .I("def_start", ep.InsideMenAtStart).I("def_siege", ep.DefAtSiege).S("outcome", outcome));
         }

@@ -88,18 +88,17 @@ namespace CoherentWarAI.Scenarios
                     return;
                 }
 
-                page.DetailedDecisionLog = LongTermVariants.DetailedLog(Variant);
                 if (Variant != LongTermVariant.None)
                 {
+                    ResetToDefaults(page);
                     SetSwitches(page);
-                }
 
-                if (Variant == LongTermVariant.Off)
-                {
                     // Not exposed on the MCM page and not an Enable*/Show* name, but it changes target
                     // scores (Visibility weight) with every other switch off; the off side must be vanilla.
-                    CoherentWarAISettings.Current.CountNearbyDefenders = false;
+                    CoherentWarAISettings.Current.CountNearbyDefenders = Variant != LongTermVariant.Off;
                 }
+
+                page.DetailedDecisionLog = LongTermVariants.DetailedLog(Variant);
 
                 page.Apply(CoherentWarAISettings.Current);
                 Applied = true;
@@ -111,6 +110,21 @@ namespace CoherentWarAI.Scenarios
             {
                 Problem = hook + ": " + e.GetType().Name + ": " + e.Message;
                 _done = true;
+            }
+        }
+
+        /// <summary>Puts every value of the page back to its default, so nothing saved on the PC leaks into a long-term run.</summary>
+        private static void ResetToDefaults(CoherentWarAIMcmSettings page)
+        {
+            var fresh = new CoherentWarAIMcmSettings();
+            foreach (PropertyInfo property in typeof(CoherentWarAIMcmSettings).GetProperties(
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                bool isValue = property.PropertyType == typeof(bool) || property.PropertyType == typeof(int) || property.PropertyType == typeof(float);
+                if (isValue && property.CanRead && property.CanWrite)
+                {
+                    property.SetValue(page, property.GetValue(fresh, null), null);
+                }
             }
         }
 
