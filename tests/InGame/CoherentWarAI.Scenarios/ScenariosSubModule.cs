@@ -4,6 +4,9 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using CoherentWarAI.Settings;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.ComponentInterfaces;
+using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 
 namespace CoherentWarAI.Scenarios
@@ -64,6 +67,18 @@ namespace CoherentWarAI.Scenarios
         {
             base.OnApplicationTick(dt);
             TryApply("application-tick");
+        }
+
+        // This module loads last, so the guard wraps the party AI of the game, NavalDLC and every mod.
+        protected override void InitializeGameStarter(Game game, IGameStarter starterObject)
+        {
+            base.InitializeGameStarter(game, starterObject);
+            var campaignStarter = starterObject as CampaignGameStarter;
+            if (Variant != LongTermVariant.None && campaignStarter != null)
+            {
+                AiCrashGuardModel.Reset();
+                campaignStarter.AddModel<MobilePartyAIModel>(new AiCrashGuardModel());
+            }
         }
 
         private void TryApply(string hook)
