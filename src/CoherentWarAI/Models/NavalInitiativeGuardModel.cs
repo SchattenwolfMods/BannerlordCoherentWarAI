@@ -53,7 +53,7 @@ namespace CoherentWarAI.Models
             _reported = 0;
         }
 
-        /// <summary>One line for the day that ends, or none when nothing was caught. Main thread only.</summary>
+        /// <summary>One line for the day that ends (to the game's own log when ours is off), or none when nothing was caught. Main thread only.</summary>
         public static void FlushDaily()
         {
             int caught = Caught;
@@ -61,10 +61,19 @@ namespace CoherentWarAI.Models
             {
                 return;
             }
-            WarAiLog.Write("Guard", string.Format(
+            string message = string.Format(
                 "War Sails party AI: {0} crash(es) prevented since the last entry, {1} since loading (pirates at sea without a closest port)",
-                caught - _reported, caught));
+                caught - _reported, caught);
             _reported = caught;
+            if (WarAiLog.Enabled)
+            {
+                WarAiLog.Write("Guard", message);
+            }
+            else
+            {
+                // As with WarAiLog.ErrorOnce: a caught crash is never invisible.
+                Debug.Print("[CoherentWarAI] [Guard] " + message);
+            }
         }
 
         public override void GetBestInitiativeBehavior(MobileParty mobileParty, out AiBehavior bestInitiativeBehavior,

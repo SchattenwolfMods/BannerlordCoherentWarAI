@@ -7,6 +7,7 @@ using CoherentWarAI.Models;
 using CoherentWarAI.Settings;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
+using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.CampaignSystem.Map;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -19,8 +20,8 @@ namespace CoherentWarAI.Scenarios
     /// The War Sails pirate crash, forced. Looks for open sea whose map face has no closest port, puts a
     /// lord with ships and a pirate party there and asks the party AI model for the lord's initiative:
     /// with the guard switched off the DLC must throw (otherwise the scenario proves nothing), with it on
-    /// the lord gets no target and the counter goes up by one. An exception of another origin must still
-    /// come through. Then the same two parties are left to the game's own AI tick for two days: the
+    /// the lord gets no target and the counter goes up by one. Against a stand-in that always throws, the
+    /// guard must let the exception through as soon as one condition of its case is missing. Then the same two parties are left to the game's own AI tick for two days: the
     /// campaign survives, the counter has moved and the log has at most one line per day.
     /// </summary>
     public sealed class NavalCrashGuardScenario : IScenario
@@ -55,8 +56,8 @@ namespace CoherentWarAI.Scenarios
             }
 
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
-            ctx.Check("setup.on-by-default", settings.EnableNavalCrashGuard, "switched on by default",
-                settings.EnableNavalCrashGuard.ToString());
+            ctx.Check("setup.on-by-default", new CoherentWarAISettings().EnableNavalCrashGuard, "switched on by default",
+                new CoherentWarAISettings().EnableNavalCrashGuard.ToString());
 
             List<CampaignVec2> spots = SpotsWithoutPort(campaign);
             ctx.Log("naval crash guard: " + spots.Count + " grid points at sea without a closest port");
@@ -107,13 +108,10 @@ namespace CoherentWarAI.Scenarios
             ctx.Check("on.counted", NavalInitiativeGuardModel.Caught == before + 1, (before + 1).ToString(),
                 NavalInitiativeGuardModel.Caught.ToString());
 
-            // No party at all: also a NullReferenceException, but not the one the guard is for.
-            before = NavalInitiativeGuardModel.Caught;
-            Exception foreign = Ask(model, null, out _, out _, out _);
-            ctx.Check("on.other-errors-pass", foreign is NullReferenceException && NavalInitiativeGuardModel.Caught == before,
-                "exception of another origin comes through uncounted",
-                (foreign?.GetType().Name ?? "none") + ", count " + NavalInitiativeGuardModel.Caught + " (was " + before + ")");
+            CheckOnlyThatCase(ctx, lord, pirates);
 
+            // Report what the staging above caught, so that the line the live part looks for is its own.
+            NavalInitiativeGuardModel.FlushDaily();
             WarAiLog.Flush();
             int linesBefore = GuardLines();
             before = NavalInitiativeGuardModel.Caught;
@@ -126,6 +124,78 @@ namespace CoherentWarAI.Scenarios
             ctx.Check("live.caught", live > 0, "the game's own AI tick ran into the case", live + " caught in " + LiveDays + " days");
             ctx.Check("live.log-lines", lines >= 1 && lines <= LiveDays, "1.." + LiveDays + " " + LogTag.Trim() + " lines",
                 lines.ToString());
+        }
+
+        /// <summary>
+        /// The same lord and pirates against a wrapped model that always throws: the guard catches its one
+        /// case, and lets the exception through, uncounted, as soon as a single condition is not met.
+        /// Moves both parties and puts them back.
+        /// </summary>
+        private static void CheckOnlyThatCase(IScenarioContext ctx, MobileParty lord, MobileParty pirates)
+        {
+            CampaignVec2 lordSpot = lord.Position;
+            CampaignVec2 pirateSpot = pirates.Position;
+            MobileParty otherLord = MobileParty.AllLordParties.First(p => p.IsActive && p != lord);
+            Settlement port = Settlement.All.First(s => s.IsFortification && s.HasPort);
+            CampaignVec2 seaWithPort = port.PortPosition;
+
+            CheckPasses(ctx, "only.catches-its-case", false, lord, new FailingModel(AiBehavior.EngageParty, pirates, new NullReferenceException()));
+            CheckPasses(ctx, "only.other-exception", true, lord, new FailingModel(AiBehavior.EngageParty, pirates, new InvalidOperationException()));
+            CheckPasses(ctx, "only.no-engage", true, lord, new FailingModel(AiBehavior.FleeToPoint, pirates, new NullReferenceException()));
+            CheckPasses(ctx, "only.no-target", true, lord, new FailingModel(AiBehavior.EngageParty, null, new NullReferenceException()));
+            CheckPasses(ctx, "only.no-party", true, null, new FailingModel(AiBehavior.None, null, new NullReferenceException()));
+            CheckPasses(ctx, "only.not-a-lord", true, pirates, new FailingModel(AiBehavior.EngageParty, pirates, new NullReferenceException()));
+
+            CampaignVec2 otherSpot = otherLord.Position;
+            otherLord.Position = pirateSpot;
+            CheckPasses(ctx, "only.not-a-bandit", true, lord, new FailingModel(AiBehavior.EngageParty, otherLord, new NullReferenceException()));
+            otherLord.Position = otherSpot;
+
+            lord.IsCurrentlyAtSea = false;
+            CheckPasses(ctx, "only.lord-on-land", true, lord, new FailingModel(AiBehavior.EngageParty, pirates, new NullReferenceException()));
+            lord.SetSailAtPosition(lordSpot);
+
+            pirates.SetSailAtPosition(seaWithPort);
+            CheckPasses(ctx, "only.port-known", true, lord, new FailingModel(AiBehavior.EngageParty, pirates, new NullReferenceException()));
+            pirates.SetSailAtPosition(pirateSpot);
+        }
+
+        private static void CheckPasses(IScenarioContext ctx, string name, bool passes, MobileParty party, FailingModel failing)
+        {
+            var guard = new NavalInitiativeGuardModel();
+            guard.Initialize(failing);
+            int before = NavalInitiativeGuardModel.Caught;
+            Exception thrown = Ask(guard, party, out _, out _, out _);
+            int counted = NavalInitiativeGuardModel.Caught - before;
+            ctx.Check(name, passes ? thrown == failing.Thrown && counted == 0 : thrown == null && counted == 1,
+                passes ? "exception comes through, not counted" : "caught and counted once",
+                (thrown?.GetType().Name ?? "no exception") + ", counted " + counted);
+        }
+
+        /// <summary>Decides as told and then throws, like the DLC's model does.</summary>
+        private sealed class FailingModel : DefaultMobilePartyAIModel
+        {
+            private readonly AiBehavior _behavior;
+            private readonly MobileParty _target;
+
+            public FailingModel(AiBehavior behavior, MobileParty target, Exception thrown)
+            {
+                _behavior = behavior;
+                _target = target;
+                Thrown = thrown;
+            }
+
+            public Exception Thrown { get; }
+
+            public override void GetBestInitiativeBehavior(MobileParty mobileParty, out AiBehavior bestInitiativeBehavior,
+                out MobileParty bestInitiativeTargetParty, out float bestInitiativeBehaviorScore, out Vec2 averageEnemyVec)
+            {
+                bestInitiativeBehavior = _behavior;
+                bestInitiativeTargetParty = _target;
+                bestInitiativeBehaviorScore = 1f;
+                averageEnemyVec = Vec2.Zero;
+                throw Thrown;
+            }
         }
 
         private static IEnumerable<MobileParty> LordsWithShips()
