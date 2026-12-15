@@ -50,7 +50,7 @@ namespace CoherentWarAI.Behaviors
                 + ", chain of command: " + settings.EnableChainOfCommand
                 + ", naval orders: " + settings.EnableNavalOrders
                 + ", War Sails crash guard: " + (Campaign.Current.Models.MobilePartyAIModel is NavalInitiativeGuardModel
-                    ? settings.EnableNavalCrashGuard.ToString() : "not needed"));
+                    ? settings.EnableNavalCrashGuard.ToString() : "inactive"));
             WarAiLog.Flush();
         }
 
