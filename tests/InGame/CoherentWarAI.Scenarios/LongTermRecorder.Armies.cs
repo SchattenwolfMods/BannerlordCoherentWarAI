@@ -289,6 +289,7 @@ namespace CoherentWarAI.Scenarios
 
         private readonly Dictionary<Settlement, Episode> _episodes = new Dictionary<Settlement, Episode>();
         private int _episodeCount;
+        private int _aiCrashes;
 
         private static Settlement HostileTarget(MobileParty p, Army army)
         {

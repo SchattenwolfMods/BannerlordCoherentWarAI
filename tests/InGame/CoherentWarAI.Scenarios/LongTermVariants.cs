@@ -85,10 +85,13 @@ namespace CoherentWarAI.Scenarios
             return variant == LongTermVariant.None || variant == LongTermVariant.NoDrill;
         }
 
-        /// <summary>A feature switch: every Enable* and Show* bool except EnableLogging.</summary>
+        /// <summary>
+        /// A feature switch: every Enable* and Show* bool except EnableLogging and EnableNavalCrashGuard, which
+        /// stays on in every variant so that a run survives the War Sails party AI.
+        /// </summary>
         public static bool IsSwitch(string name)
         {
-            if (name == null || name == "EnableLogging")
+            if (name == null || name == "EnableLogging" || name == "EnableNavalCrashGuard")
             {
                 return false;
             }

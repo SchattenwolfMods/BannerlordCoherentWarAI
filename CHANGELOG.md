@@ -31,3 +31,12 @@ All notable changes to this project are documented in this file. The format foll
 
 - `BorderDrillBehavior`: measures the threat of all fortifications once per day and at
   session launch for the drill. Nothing is saved.
+- "Prevent the War Sails pirate crash" (`EnableNavalCrashGuard`, on by default): War Sails
+  1.3.7 ends the game when a lord at sea goes after pirates in a spot for which the game
+  knows no closest port. The mod catches exactly that error and writes one `[Guard]` line
+  per day with the count. Does nothing without War Sails.
+
+### Fixed
+
+- Decision log: a fief granted to another clan of the same realm is no longer reported as
+  "changed hands"; the line now says it stays with the realm and names both clans.

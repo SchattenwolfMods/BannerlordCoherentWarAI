@@ -178,6 +178,7 @@
     <Compile Include="Models\CoherentPartyWageModel.cs" />
     <Compile Include="Models\CoherentTargetScoreModel.cs" />
     <Compile Include="Models\CommitmentStore.cs" />
+    <Compile Include="Models\NavalInitiativeGuardModel.cs" />
     <Compile Include="Models\SettlementNeighbors.cs" />
     <Compile Include="Settings\CoherentWarAISettings.cs" />
     <Compile Include="SubModule.cs" />

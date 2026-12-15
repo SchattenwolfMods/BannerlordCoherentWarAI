@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using CoherentWarAI.Logic;
+using CoherentWarAI.Models;
 using CoherentWarAI.Settings;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -775,10 +776,11 @@ namespace CoherentWarAI.Scenarios
 
         private void OnHourly()
         {
-            string note;
-            while (AiCrashGuardModel.TryTakeNote(out note))
+            int aiCrashes = NavalInitiativeGuardModel.Caught;
+            if (aiCrashes > _aiCrashes)
             {
-                _log("lt1 ai-crash day=" + DayNow().ToString("F2", CultureInfo.InvariantCulture) + " " + note);
+                Emit(new Ln("ai-crash").F("day", DayNow()).I("count", aiCrashes - _aiCrashes));
+                _aiCrashes = aiCrashes;
             }
 
             // One guard per stage: an exception in one must not cost the others their data.
@@ -886,7 +888,7 @@ namespace CoherentWarAI.Scenarios
             Emit(new Ln("total").F("day", DayNow(), "F1").I("owner_changes", _ownerChanges).I("flipped2", flipped2)
                 .I("sieges_started", _siegesStarted).I("sieges_captured", _siegesCaptured).I("sieges_lifted", _siegesLifted)
                 .I("battles", _battles).I("armies_created", _armiesCreated).I("armies_gone", _armiesGone)
-                .I("episodes", _episodeCount).I("exceptions", ExceptionCount).I("ai_crashes", AiCrashGuardModel.Caught).B("final", final));
+                .I("episodes", _episodeCount).I("exceptions", ExceptionCount).I("ai_crashes", NavalInitiativeGuardModel.Caught).B("final", final));
         }
 
         private void WritePlayer()
