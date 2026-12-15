@@ -54,6 +54,13 @@ namespace CoherentWarAI.Scenarios
             CheckModel<CoherentPartyWageModel>(ctx, "model.PartyWageModel",
                 campaign.Models.PartyWageModel);
 
+            // Only there when War Sails is: without the DLC there is nothing to guard.
+            bool warSails = campaign.Models.MapDistanceModel.GetType().Namespace.StartsWith("NavalDLC", StringComparison.Ordinal);
+            bool guarded = campaign.Models.MobilePartyAIModel is NavalInitiativeGuardModel;
+            ctx.Check("model.MobilePartyAIModel", guarded == warSails,
+                warSails ? nameof(NavalInitiativeGuardModel) : "no crash guard without War Sails",
+                campaign.Models.MobilePartyAIModel.GetType().FullName);
+
             // Slice G3: the defense panel entry is registered in both fortress menus.
             CheckMenuOption(ctx, campaign, "menu.town_keep.cwai_defense", "town_keep");
             CheckMenuOption(ctx, campaign, "menu.castle.cwai_defense", "castle");

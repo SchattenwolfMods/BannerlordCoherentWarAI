@@ -130,6 +130,7 @@ namespace CoherentWarAI.Behaviors
             // are fed by target scoring, which runs regardless of what happens
             // below, so they must be reported and reset even when nothing here does.
             WarAiStats.FlushDaily();
+            NavalInitiativeGuardModel.FlushDaily();
             WarAiLog.Flush();
 
             // The Offense holders this pass publishes replace yesterday's wholesale,

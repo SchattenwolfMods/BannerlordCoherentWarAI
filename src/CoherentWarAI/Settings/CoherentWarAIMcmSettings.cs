@@ -374,6 +374,11 @@ namespace CoherentWarAI.Settings
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 8)]
         public bool VerboseScoreLogging { get; set; } = false;
 
+        [SettingPropertyBool("Prevent the War Sails pirate crash", Order = 3, RequireRestart = false,
+            HintText = "War Sails ends the game when a lord at sea goes after pirates in a spot for which the game knows no closest port. With this on, the lord leaves those pirates alone instead, and the log gets one line per day with the number of crashes prevented. Does nothing without War Sails.")]
+        [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 8)]
+        public bool EnableNavalCrashGuard { get; set; } = true;
+
         // --- 10. Chain of command ----------------------------------------------
 
         [SettingPropertyBool("Durable chain of command", Order = 0, RequireRestart = false,
@@ -521,6 +526,7 @@ namespace CoherentWarAI.Settings
 
             target.EnableChainOfCommand = EnableChainOfCommand;
             target.EnableNavalOrders = EnableNavalOrders;
+            target.EnableNavalCrashGuard = EnableNavalCrashGuard;
             target.MarshalCommandWeight = MarshalCommandWeight;
             target.MarshalTermDays = MarshalTermDays;
             target.MaxNavalPatrolsPerRealm = MaxNavalPatrolsPerRealm;

@@ -115,7 +115,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Ac25aDigestScenario.cs" />
-    <Compile Include="AiCrashGuardModel.cs" />
     <Compile Include="DefensePanelScenario.cs" />
     <Compile Include="GarrisonTelemetryScenario.cs" />
     <Compile Include="GuardPatrolScenario.cs" />
@@ -124,6 +123,7 @@
     <Compile Include="LongTermRecorder.cs" />
     <Compile Include="LongTermScenario.cs" />
     <Compile Include="LongTermVariants.cs" />
+    <Compile Include="NavalCrashGuardScenario.cs" />
     <Compile Include="ScenarioWaits.cs" />
     <Compile Include="WarSituationScenario.cs" />
     <Compile Include="ScenariosSubModule.cs" />

@@ -1,4 +1,5 @@
 using CoherentWarAI.Diagnostics;
+using CoherentWarAI.Models;
 using CoherentWarAI.Settings;
 using TaleWorlds.CampaignSystem;
 
@@ -31,6 +32,7 @@ namespace CoherentWarAI.Behaviors
             // Statistics learned from a previous campaign in this process would
             // otherwise carry over and change scoring here.
             WarAiStats.ResetForNewCampaign();
+            NavalInitiativeGuardModel.ResetForNewCampaign();
 
             // The startup line is written before the settings page is necessarily
             // available, so it can report defaults rather than what is configured.
@@ -47,6 +49,8 @@ namespace CoherentWarAI.Behaviors
                 + ", holdability: " + settings.EnableHoldability
                 + ", chain of command: " + settings.EnableChainOfCommand
                 + ", naval orders: " + settings.EnableNavalOrders
+                + ", War Sails crash guard: " + (Campaign.Current.Models.MobilePartyAIModel is NavalInitiativeGuardModel
+                    ? settings.EnableNavalCrashGuard.ToString() : "inactive")
                 + ", detailed log: " + settings.DetailedDecisionLog);
             WarAiLog.Flush();
         }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using CoherentWarAI.Models;
 using CoherentWarAI.Settings;
 using TaleWorlds.CampaignSystem;
 using TestRig.Harness.Logic;
@@ -44,7 +45,7 @@ namespace CoherentWarAI.Scenarios
         {
             _day0Done = true;
             CheckVariant(ctx, "lt.variant");
-            ctx.Check("lt.ai-guard", Campaign.Current.Models.MobilePartyAIModel is AiCrashGuardModel, "party AI guard in place",
+            ctx.Check("lt.ai-guard", Campaign.Current.Models.MobilePartyAIModel is NavalInitiativeGuardModel, "naval crash guard in place",
                 Campaign.Current.Models.MobilePartyAIModel.GetType().Name);
 
             // ctx.Log forwards to the harness log without a state test, so listeners may keep using the
