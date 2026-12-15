@@ -16,10 +16,10 @@
     <string id="CWAI_DefContext" text="{REALM} - Bedrohung: {LEVEL}" />
     <string id="CWAI_DefReportUnavailable" text="Der Verteidigungsbericht ist gerade nicht verfügbar." />
     <string id="CWAI_DefDistance" text="{DAYS} Tage entfernt" />
-    <string id="CWAI_DefDrillHint" text="Tägliche Erfahrung, die die Garnison durch den Grenzdrill gewinnt, und der Mehrlohn pro Tag dafür." />
+    <string id="CWAI_DefDrillHint" text="Tägliche Erfahrung, die jeder Mann der Garnison durch den Grenzdrill gewinnt, und der Mehrlohn pro Tag dafür." />
     <string id="CWAI_DefDrillLabel" text="Grenzdrill" />
     <string id="CWAI_DefDrillNone" text="Kein Grenzdrill" />
-    <string id="CWAI_DefDrillValue" text="+{XP} EP/Tag, {GOLD} Gold/Tag" />
+    <string id="CWAI_DefDrillValue" text="+{XP} EP/Tag, {GOLD} Gold/Tag (+{PERCENT} % Lohn)" />
     <string id="CWAI_DefEnemiesHeader" text="Bekannte Feindgruppen" />
     <string id="CWAI_DefEnemiesHint" text="Vom Sichtungsnetz Eures Reiches gemeldet. Stärke ist die Schätzung für die Gruppe, bei einem Heerführer das ganze Heer. Entfernung in Reisetagen mit der Geschwindigkeit einer durchschnittlichen Lord-Gruppe." />
     <string id="CWAI_DefEnemyHint" text="Summe der Stärke aller bekannten Feindgruppen in der Nähe. Unbekannte Gruppen zählen nicht." />

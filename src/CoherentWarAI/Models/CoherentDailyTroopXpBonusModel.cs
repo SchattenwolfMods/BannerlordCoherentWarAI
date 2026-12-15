@@ -22,7 +22,7 @@ namespace CoherentWarAI.Models
             int vanilla = Base.CalculateDailyTroopXpBonus(town);
             try
             {
-                int drill = CoherentBorderDrill.DrillXp(town?.Settlement, out float gateway);
+                int drill = CoherentBorderDrill.DrillXp(town?.Settlement, out float gateway, out _);
                 if (drill <= 0)
                 {
                     return vanilla;

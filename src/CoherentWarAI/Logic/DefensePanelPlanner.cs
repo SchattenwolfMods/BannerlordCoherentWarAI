@@ -71,6 +71,8 @@ namespace CoherentWarAI.Logic
 
         public int DrillGoldPerDay { get; set; }
 
+        public int DrillWagePercent { get; set; }
+
         public bool PatrolEnabled { get; set; }
 
         public bool DetachmentOut { get; set; }
@@ -247,6 +249,7 @@ namespace CoherentWarAI.Logic
                 Recommendation = Recommend(level, actual, target, snapshot.HasWageLimit, limitStrength),
                 DrillXp = Math.Max(0, snapshot.DrillXp),
                 DrillGoldPerDay = Math.Max(0, snapshot.DrillGoldPerDay),
+                DrillWagePercent = Math.Max(0, snapshot.DrillWagePercent),
                 PatrolEnabled = snapshot.PatrolEnabled,
                 DetachmentOut = snapshot.DetachmentOut,
                 DetachmentMen = snapshot.DetachmentOut ? Math.Max(0, snapshot.DetachmentMen) : 0,
