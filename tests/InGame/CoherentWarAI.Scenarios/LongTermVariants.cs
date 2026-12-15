@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace CoherentWarAI.Scenarios
 {
     /// <summary>Which CoherentWarAI configuration a long-term run (T-0632) exercises.</summary>
-    public enum LongTermVariant { None, On, Off, NoDrill, NoPosture }
+    public enum LongTermVariant { None, On, Off, NoDrill, NoPosture, NoDoctrine, NoPostureNoDoctrine }
 
     /// <summary>
     /// Engine-free helpers of the long-term variants: picks the variant from the text of the harness
@@ -16,6 +16,8 @@ namespace CoherentWarAI.Scenarios
         public const string OffId = "coherentwarai.longterm-off";
         public const string NoDrillId = "coherentwarai.longterm-nodrill";
         public const string NoPostureId = "coherentwarai.longterm-noposture";
+        public const string NoDoctrineId = "coherentwarai.longterm-nodoctrine";
+        public const string NoPostureNoDoctrineId = "coherentwarai.longterm-noposture-nodoctrine";
 
         /// <summary>
         /// Variant named by the <c>health=</c> line of a run.cfg text (comma-separated scenario ids, first
@@ -63,6 +65,8 @@ namespace CoherentWarAI.Scenarios
                 case OffId: return LongTermVariant.Off;
                 case NoDrillId: return LongTermVariant.NoDrill;
                 case NoPostureId: return LongTermVariant.NoPosture;
+                case NoDoctrineId: return LongTermVariant.NoDoctrine;
+                case NoPostureNoDoctrineId: return LongTermVariant.NoPostureNoDoctrine;
                 default: return LongTermVariant.None;
             }
         }
@@ -75,6 +79,8 @@ namespace CoherentWarAI.Scenarios
                 case LongTermVariant.Off: return "off";
                 case LongTermVariant.NoDrill: return "nodrill";
                 case LongTermVariant.NoPosture: return "noposture";
+                case LongTermVariant.NoDoctrine: return "nodoctrine";
+                case LongTermVariant.NoPostureNoDoctrine: return "noposture-nodoctrine";
                 default: return "none";
             }
         }
@@ -110,6 +116,10 @@ namespace CoherentWarAI.Scenarios
                     return name == "EnableBorderDrill" ? false : codeDefault;
                 case LongTermVariant.NoPosture:
                     return name == "EnableDefensivePosture" ? false : codeDefault;
+                case LongTermVariant.NoDoctrine:
+                    return name == "EnableMarshalDoctrine" ? false : codeDefault;
+                case LongTermVariant.NoPostureNoDoctrine:
+                    return name == "EnableDefensivePosture" || name == "EnableMarshalDoctrine" ? false : codeDefault;
                 default:
                     return codeDefault;
             }
