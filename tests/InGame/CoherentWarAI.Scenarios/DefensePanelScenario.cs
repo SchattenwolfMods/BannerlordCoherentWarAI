@@ -12,6 +12,7 @@ using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.GauntletUI.BaseTypes;
 using TaleWorlds.MountAndBlade.GauntletUI.Widgets;
 using TaleWorlds.ScreenSystem;
+using TestRig.Harness.Fixtures;
 using TestRig.Harness.Logic;
 
 namespace CoherentWarAI.Scenarios
@@ -203,11 +204,6 @@ namespace CoherentWarAI.Scenarios
                 ctx.Check("panel.enemies", emptyOrList, "known enemies listed, or the empty-state sentence present",
                     vm.HasEnemies ? vm.Enemies.Count + " rows" : "empty state: " + vm.NoEnemiesText);
 
-                // Screenshots go here once the harness can take them (PRINZIPIEN principle 10):
-                //   filled state:  ctx.Screenshot("defense-panel-filled");
-                //   empty state:   ctx.Screenshot("defense-panel-empty");
-                // Not called: IScenarioContext has no Screenshot yet.
-
                 int expectedHints = FixedHints + vm.Enemies.Count;
                 int hints = root.GetAllChildrenOfTypeRecursive<HintWidget>().Count;
                 ctx.Check("panel.hints", hints == expectedHints,
@@ -230,12 +226,42 @@ namespace CoherentWarAI.Scenarios
                 // IsSelected into the view model, which stores it through the behavior.
                 bool before = DefensePanelBehavior.IsPlayerPatrolEnabled(castle);
                 patrolBefore = before;
+                // Throwaway first shot: the rig's first screenshot of a run still shows the loading screen.
+                foreach (ScenarioStep step in ctx.Screenshot("warmup"))
+                {
+                    yield return step;
+                }
+                // Rig screenshots of the panel in both patrol states (evidence for the UI review, AK7).
+                foreach (ScenarioStep step in ctx.Screenshot(before ? "defense-panel-patrols-on" : "defense-panel-patrols-off"))
+                {
+                    yield return step;
+                }
+                // Layout after the shot's render ticks: a hint overlay with a stretched height made each row as tall as the
+                // scroll view, so only the first row was visible (rig job 20261215-103945-1e03). No hint may be that tall.
+                Widget scroll = root.FindChild("CwaiSectionScroll", true);
+                float tallestHint = 0f;
+                foreach (HintWidget hint in root.GetAllChildrenOfTypeRecursive<HintWidget>())
+                {
+                    tallestHint = System.Math.Max(tallestHint, hint.Size.Y);
+                }
+                ctx.Check("layout.rows-compact", scroll != null && scroll.Size.Y > 0f && tallestHint < scroll.Size.Y / 4f,
+                    "every hint overlay is shorter than a quarter of the section scroll view",
+                    scroll == null ? "scroll view missing" : "tallest hint " + tallestHint + " px, scroll view " + scroll.Size.Y + " px");
+
                 ClickWidget(toggle);
                 yield return ScenarioStep.Ticks(2);
                 bool stored = DefensePanelBehavior.IsPlayerPatrolEnabled(castle);
                 ctx.Check("toggle.stored", stored == !before && vm.PatrolEnabled == !before && toggle.IsSelected == !before,
                     "click flips widget, view model and stored value to " + !before,
                     "stored=" + stored + ", vm=" + vm.PatrolEnabled + ", widget=" + toggle.IsSelected);
+                if (stored != before)
+                {
+                    // Only once the state really flipped: a screenshot name may be used once per scenario.
+                    foreach (ScenarioStep step in ctx.Screenshot(stored ? "defense-panel-patrols-on" : "defense-panel-patrols-off"))
+                    {
+                        yield return step;
+                    }
+                }
 
                 // Close by clicking the footer button (Command.Click -> ExecuteClose).
                 ClickWidget(root.FindChild("CwaiCloseButton", true) as ButtonWidget);

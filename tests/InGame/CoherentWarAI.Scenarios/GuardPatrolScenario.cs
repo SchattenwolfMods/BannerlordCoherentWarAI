@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using CoherentWarAI.Behaviors;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
@@ -9,21 +10,24 @@ using TestRig.Harness.Logic;
 namespace CoherentWarAI.Scenarios
 {
     /// <summary>
-    /// G1: guard patrols. Picks the fortress of a realm at war that lies closest to an enemy
-    /// settlement and passes the planner pre-checks (no detachment yet, caps allow, size above
-    /// zero), blocks the natural dispatch there, triggers one dispatch that skips only the
-    /// trigger check, and checks the detachment size and that the garrison shrank by exactly
-    /// that many men. Then it puts a few prisoners into the patrol, calls <c>RecallAll()</c>
-    /// (the method behind the MCM button) and lets days pass until the detachment is merged
-    /// back. The merge is checked against the behaviour's own before/after record: the garrison
-    /// gains exactly the merged men, their XP and the prisoners, and the patrol party is empty
-    /// before it is destroyed. Recalls and unblocks in <c>finally</c>.
+    /// G1: guard patrols. Picks a fortress of a realm at war (towns first) that passes the planner
+    /// pre-checks (no detachment yet, caps allow, size above zero) and lies farthest from any enemy
+    /// fortress, so the recalled patrol is not caught on its way home. Blocks the natural dispatch
+    /// there, triggers one dispatch that skips only the trigger check, and checks the detachment size
+    /// and that the garrison shrank by exactly that many men. Then it calls <c>RecallAll()</c> (the
+    /// method behind the MCM button) and lets days pass until the detachment is merged back. Right
+    /// after the patrol enters its fortress (after vanilla's own prisoner sale on entry) it gets 3
+    /// enemy prisoners and one enemy lord. The merge is checked against the behaviour's own
+    /// before/after record: the garrison gains exactly the merged men and their XP, all prisoners
+    /// including the lord land in the fortress dungeon, and the patrol party is empty before it is
+    /// destroyed. Recalls and unblocks in <c>finally</c>.
     /// </summary>
     public sealed class GuardPatrolScenario : IScenario
     {
         private const int MinRegulars = 80;
         private const int MaxDaysToMerge = 4;
         private const int TestPrisoners = 3;
+        private const int TestHeroPrisoners = 1;
 
         public string Id => "coherentwarai.guard-patrol";
 
@@ -47,7 +51,7 @@ namespace CoherentWarAI.Scenarios
                 yield break;
             }
 
-            Settlement home = PickFortress();
+            Settlement home = PickFortress(true) ?? PickFortress(false); // towns first (castles ran in earlier jobs)
             ctx.Check("setup.fortress", home != null,
                 "a border fortress at war with at least " + MinRegulars + " regulars that passes the dispatch pre-checks",
                 home?.StringId ?? "none found");
@@ -61,6 +65,8 @@ namespace CoherentWarAI.Scenarios
             int regularsBefore = garrison.MemberRoster.TotalRegulars;
             ctx.Log("guard patrol: " + home.StringId + " garrison " + before + " men, " + regularsBefore + " regulars");
 
+            Hero hero = null;
+            bool heroInjected = false;
             GuardPatrolBehavior.ResetTestState();
             GuardPatrolBehavior.SetRecordMergesForTest(true);
             GuardPatrolBehavior.SetNaturalDispatchBlockedForTest(home, true);
@@ -94,20 +100,57 @@ namespace CoherentWarAI.Scenarios
                 // earlier never reach the merge. AfterSettlementEntered runs after that sale and before the
                 // hourly tick that merges, so these exercise the merge's dungeon path.
                 CharacterObject prisonerType = EnemyRegular(home);
+                // One enemy lord hero as well: the merge hands heroes over through TransferPrisonerAction, not the roster move.
+                hero = PickEnemyLord(home);
                 int injected = 0;
                 int garrisonPrisonersAtInject = -1;
                 if (prisonerType != null)
                 {
-                    CampaignEvents.AfterSettlementEntered.AddNonSerializedListener(this, (entered, settlement, hero) =>
+                    CampaignEvents.AfterSettlementEntered.AddNonSerializedListener(this, (entered, settlement, enteringHero) =>
                     {
                         if (injected == 0 && entered == party && settlement == home && party.IsActive)
                         {
                             party.PrisonRoster.AddToCounts(prisonerType, TestPrisoners);
                             injected = TestPrisoners;
+                            // Re-checked here: the lord was picked at setup and may have got a party or been captured since.
+                            if (hero != null && hero.IsAlive && !hero.IsPrisoner && hero.PartyBelongedTo == null)
+                            {
+                                TakePrisonerAction.Apply(party.Party, hero);
+                                heroInjected = hero.IsPrisoner && hero.PartyBelongedToAsPrisoner == party.Party;
+                            }
+                            ctx.Log("guard patrol: injected " + injected + " regulars and hero " + (hero?.StringId ?? "none")
+                                + " into " + party.StringId + " at " + settlement.StringId + " (hero injected: " + heroInjected + ")");
                             garrisonPrisonersAtInject = garrison.PrisonRoster.TotalManCount;
                         }
                     });
                 }
+
+                // A patrol beaten on its way home is destroyed by the battle (MapEventSide.HandleMapEventEnd), not
+                // merged: rig job 20261215-094318-f8f4. Record who destroyed it so such a run fails with that reason.
+                string lostTo = null;
+                // Where the hero sits when the merge destroys the patrol. Checked instead of his state at the end of the
+                // day step: vanilla frees captives on its own (daily escape, peace, owner change), rig job 20261215-103945-1e03.
+                PartyBase heroHolderAtMerge = null;
+                string heroReleasedBy = null;
+                CampaignEvents.MobilePartyDestroyed.AddNonSerializedListener(this, (destroyed, destroyer) =>
+                {
+                    if (destroyed == party && destroyer != null)
+                    {
+                        lostTo = destroyer.Name?.ToString() ?? destroyer.Id;
+                    }
+
+                    if (destroyed == party && hero != null && hero.IsPrisoner)
+                    {
+                        heroHolderAtMerge = hero.PartyBelongedToAsPrisoner;
+                    }
+                });
+                CampaignEvents.HeroPrisonerReleased.AddNonSerializedListener(this, (prisoner, capturer, faction, detail, notify) =>
+                {
+                    if (prisoner == hero)
+                    {
+                        heroReleasedBy = detail.ToString();
+                    }
+                });
 
                 GuardPatrolBehavior.RecallAll();
                 for (int day = 0; day < MaxDaysToMerge && party.IsActive; day++)
@@ -115,6 +158,8 @@ namespace CoherentWarAI.Scenarios
                     yield return ScenarioStep.Days(1);
                 }
 
+                ctx.Check("recall.no-battle-loss", lostTo == null, "the patrol reached home without losing a battle",
+                    lostTo == null ? "ok" : "destroyed in battle by " + lostTo);
                 ctx.Check("recall.party-gone", !party.IsActive, "RecallAll brought the patrol home and merged it within "
                     + MaxDaysToMerge + " days", party.IsActive ? "still active" : "gone");
                 ctx.Check("merge.troops-out-zero", GuardPatrolBehavior.TroopsOut(home) == 0, "TroopsOut 0",
@@ -134,13 +179,26 @@ namespace CoherentWarAI.Scenarios
                 ctx.Check("merge.xp-kept", record.GarrisonXpAfter == record.GarrisonXpBefore + record.XpMerged,
                     "garrison XP " + record.GarrisonXpBefore + " + " + record.XpMerged,
                     record.GarrisonXpAfter.ToString());
+                int expectedMoved = injected + (heroInjected ? TestHeroPrisoners : 0);
                 ctx.Check("merge.prisoners-injected", injected == TestPrisoners,
                     TestPrisoners + " enemy prisoners put into the patrol after it entered " + home.StringId,
                     prisonerType == null ? "no enemy kingdom at war" : injected.ToString());
-                ctx.Check("merge.prisoners-in-dungeon", injected > 0 && record.PrisonersMoved == injected
-                    && record.DungeonPrisonersAfter == record.DungeonPrisonersBefore + injected,
-                    "dungeon prisoners " + record.DungeonPrisonersBefore + " + " + injected,
+                ctx.Check("merge.prisoners-in-dungeon", injected > 0 && record.PrisonersMoved == expectedMoved
+                    && expectedMoved == TestPrisoners + TestHeroPrisoners
+                    && record.DungeonPrisonersAfter == record.DungeonPrisonersBefore + expectedMoved,
+                    "dungeon prisoners " + record.DungeonPrisonersBefore + " + " + expectedMoved + " (" + TestPrisoners
+                    + " regulars + " + TestHeroPrisoners + " hero)",
                     record.DungeonPrisonersBefore + " + " + record.PrisonersMoved + " -> " + record.DungeonPrisonersAfter);
+                ctx.Check("merge.hero-candidate", hero != null,
+                    "an enemy lord without a party to take prisoner", hero?.StringId ?? "none found");
+                ctx.Check("merge.hero-injected", heroInjected,
+                    "the hero is a prisoner of the patrol after it entered " + home.StringId,
+                    hero == null ? "no candidate" : heroInjected ? "ok" : "not a prisoner of the patrol");
+                bool heroInDungeon = hero != null && heroHolderAtMerge == home.Party;
+                ctx.Check("merge.hero-in-dungeon", heroInDungeon,
+                    "hero " + (hero?.StringId ?? "none") + " is a prisoner of " + home.StringId + ", not of the patrol",
+                    hero == null ? "no candidate" : "holder at merge=" + (heroHolderAtMerge?.Name?.ToString() ?? "none")
+                    + (heroReleasedBy != null ? ", released afterwards by vanilla: " + heroReleasedBy : ""));
                 ctx.Check("merge.garrison-party-no-prisoners", injected > 0
                     && garrison.PrisonRoster.TotalManCount == garrisonPrisonersAtInject,
                     "garrison party prisoners unchanged (" + garrisonPrisonersAtInject + ")",
@@ -154,10 +212,38 @@ namespace CoherentWarAI.Scenarios
             finally
             {
                 CampaignEvents.AfterSettlementEntered.ClearListeners(this);
+                CampaignEvents.MobilePartyDestroyed.ClearListeners(this);
+                CampaignEvents.HeroPrisonerReleased.ClearListeners(this);
                 GuardPatrolBehavior.RecallAll();
                 GuardPatrolBehavior.SetNaturalDispatchBlockedForTest(home, false);
                 GuardPatrolBehavior.SetRecordMergesForTest(false);
+                if (heroInjected && hero.IsPrisoner)
+                {
+                    // Last, so the unblocking above always runs: do not leave our captive in the campaign for later scenarios.
+                    EndCaptivityAction.ApplyByReleasedByChoice(hero);
+                }
             }
+        }
+
+        // An enemy lord with no party and not in captivity: TakePrisonerAction removes a party leader from his party
+        // (RemovePartyLeader), which could disband it, so only partyless lords qualify. Clan leaders are left out so the
+        // capture does not touch clan or kingdom leadership.
+        private static Hero PickEnemyLord(Settlement home)
+        {
+            foreach (Hero candidate in Hero.AllAliveHeroes)
+            {
+                Kingdom kingdom = candidate.MapFaction as Kingdom;
+                if (candidate.IsLord && candidate.IsAlive && candidate.IsActive && !candidate.IsChild && candidate != Hero.MainHero
+                    && kingdom != null
+                    && kingdom != home.MapFaction && kingdom.IsAtWarWith(home.MapFaction)
+                    && candidate.Clan != null && candidate.Clan != Clan.PlayerClan && candidate.Clan.Leader != candidate
+                    && !candidate.IsPrisoner
+                    && candidate.PartyBelongedTo == null && candidate.PartyBelongedToAsPrisoner == null)
+                {
+                    return candidate;
+                }
+            }
+            return null;
         }
 
         private static CharacterObject EnemyRegular(Settlement home)
@@ -172,15 +258,15 @@ namespace CoherentWarAI.Scenarios
             return null;
         }
 
-        private static Settlement PickFortress()
+        private static Settlement PickFortress(bool townsOnly)
         {
             Settlement best = null;
-            float bestDistance = float.MaxValue;
+            float bestDistance = 0f;
             foreach (Settlement candidate in Settlement.All)
             {
                 Kingdom realm = candidate.MapFaction as Kingdom;
                 MobileParty garrison = candidate.Town?.GarrisonParty;
-                if (!candidate.IsFortification || realm == null || realm.IsEliminated || candidate.OwnerClan == Clan.PlayerClan
+                if (!candidate.IsFortification || (townsOnly && !candidate.IsTown) || realm == null || realm.IsEliminated || candidate.OwnerClan == Clan.PlayerClan
                     || candidate.IsUnderSiege || garrison == null || !garrison.IsActive || garrison.MapEvent != null
                     || garrison.MemberRoster.TotalRegulars < MinRegulars
                     || GuardPatrolBehavior.TryGetDetachment(candidate, out _, out _)
@@ -202,7 +288,9 @@ namespace CoherentWarAI.Scenarios
                         }
                     }
                 }
-                if (nearestEnemy < bestDistance)
+                // The safest qualifying fortress: farthest from any enemy fortress, so the recalled patrol is not
+                // caught by an enemy lord on its short way home (that loss is normal play, not what is tested).
+                if (nearestEnemy < float.MaxValue && (best == null || nearestEnemy > bestDistance))
                 {
                     bestDistance = nearestEnemy;
                     best = candidate;
