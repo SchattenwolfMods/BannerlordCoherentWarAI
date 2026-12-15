@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData id="Deutsch">
+  <!-- Deliberately no name and no text_processor attribute: LanguageData.Deserialize would overwrite the German text processor that Native defines. The file only adds this mod's string file to the existing language. -->
+  <LanguageFile xml_path="DE/cwai_strings_de.xml" />
+</LanguageData>

@@ -50,7 +50,17 @@ overrides of the vanilla decision models:
   instead, giving those troops back to the field army.
 - **Border drill:** garrisons of fortresses facing an enemy at war train harder
   (extra daily troop XP, more at gateways). The owner pays for it through a
-  "Border drill" surcharge on the garrison wage, and only while the clan has gold.
+  "Border drill" surcharge on the garrison wage, and only while the clan has gold and the
+  surcharged wage stays within the garrison's wage limit. The surcharge is part of the paid
+  wage; it is itemized in the defense panel (vanilla's clan finance shows no line for it).
+- **Defense panel:** a "Defense" entry in the keep and castle menus of your own fiefs
+  (threat, garrison against known enemies, target size, one recommendation, patrol and drill
+  status) that opens a popup window in the game's own look, in English and German. Esc closes
+  it. Can be switched off in MCM.
+- **Guard patrols:** a threatened border fortress at war sends part of its
+  garrison out as a patrol against clearly weaker enemies nearby and takes the
+  men back afterwards (wounded and XP kept). Player fiefs follow the per-fief switch
+  in the defense panel (default `PlayerFiefPatrolDefault`, off).
 - **Strategic coordination:** a faction-level layer that stops lords dogpiling one
   fief (claims on targets) and concentrates force on a primary enemy.
 - **Chain of command:** orders flow down and recommendations up between ruler,
@@ -84,7 +94,10 @@ make-peace decisions) is intentionally out of scope - this mod coexists with the
   collides - read from its code, not yet tested in game).
 - Naval / War Sails target selection and navigation are left to vanilla and
   preserved; the mod only adds patrol orders.
-- Add/remove safe: the mod stores no data in your save.
+- Add/remove safe, with one exception: while a guard patrol is out, its party
+  lives in your save. Before removing the mod, switch guard patrols off (or press
+  "Recall all guard patrols") and wait one in-game day. Everything else the mod
+  stores in your save is nothing.
 
 ## Building
 

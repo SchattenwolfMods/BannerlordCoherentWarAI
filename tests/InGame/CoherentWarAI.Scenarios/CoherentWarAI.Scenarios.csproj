@@ -4,6 +4,12 @@
        mod -> harness -> this project with the same /p:BannerlordModulesPath, so the two referenced
        DLLs below come from that stage folder. See tests/InGame/README.md. -->
   <Import Project="..\..\..\src\CoherentWarAI\Directory.Build.props" />
+  <!-- T-0606: test modules never deploy into the game folder. Without /p:BannerlordModulesPath (the TestRig runner
+       always passes its stage folder) this project stages into obj\stage\Modules; the mod and TestRig.Harness it
+       references must then be built into that same folder first. -->
+  <PropertyGroup>
+    <BannerlordModulesPath>$(MSBuildProjectDirectory)\obj\stage\Modules</BannerlordModulesPath>
+  </PropertyGroup>
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -68,6 +74,30 @@
       <HintPath>$(BannerlordBinPath)\TaleWorlds.ObjectSystem.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="TaleWorlds.GauntletUI">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.GauntletUI.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.Engine">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.Engine.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.Engine.GauntletUI">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.Engine.GauntletUI.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.ScreenSystem">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.ScreenSystem.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.Core.ViewModelCollection">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.Core.ViewModelCollection.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.MountAndBlade.GauntletUI.Widgets">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.MountAndBlade.GauntletUI.Widgets.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="TaleWorlds.MountAndBlade">
       <HintPath>$(BannerlordBinPath)\TaleWorlds.MountAndBlade.dll</HintPath>
       <Private>False</Private>
@@ -75,7 +105,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Ac25aDigestScenario.cs" />
+    <Compile Include="DefensePanelScenario.cs" />
+    <Compile Include="GuardPatrolScenario.cs" />
     <Compile Include="HealthScenario.cs" />
+    <Compile Include="ScenarioWaits.cs" />
     <Compile Include="ScenariosSubModule.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -2,6 +2,7 @@
 using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Models;
 using CoherentWarAI.Settings;
+using CoherentWarAI.UI.DefensePanel;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
@@ -23,8 +24,16 @@ namespace CoherentWarAI
         public override void OnGameEnd(Game game)
         {
             base.OnGameEnd(game);
+            DefensePanelLauncher.Close();
             WarAiLog.Flush();
             WarPostureBehavior.ResetCampaignState();
+        }
+
+        /// <summary>Per-frame: lets the defense panel see Esc while it is open.</summary>
+        protected override void OnApplicationTick(float dt)
+        {
+            base.OnApplicationTick(dt);
+            DefensePanelLauncher.Tick();
         }
 
         protected override void InitializeGameStarter(Game game, IGameStarter gameStarterObject)
@@ -62,7 +71,9 @@ namespace CoherentWarAI
                 // prepends event listeners, so the last one registered fires first.
                 // Settings must be applied before anything reads them, so settings
                 // sync is registered last.
+                campaignStarter.AddBehavior(new DefensePanelBehavior());
                 campaignStarter.AddBehavior(new OutcomeLogBehavior());
+                campaignStarter.AddBehavior(new GuardPatrolBehavior());
                 campaignStarter.AddBehavior(new BanditHuntBehavior());
                 campaignStarter.AddBehavior(new SightingNetworkBehavior());
                 // Registered before WarPostureBehavior so it runs AFTER it (reverse

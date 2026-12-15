@@ -1,0 +1,39 @@
+<!--
+  Defense panel: label, fill bar and right-aligned value in one row, hint over the whole row.
+  Data source: DefenseRowVM (Fill is 0..1). The bar is the Clan screen's renown bar
+  (SandBox\GUI\Prefabs\Clan\ClanScreen.xml, sprites Clan\progress_bar, _glow, _frame in category ui_clan,
+  loaded by DefensePanelLauncher).
+-->
+<Prefab>
+  <Window>
+    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="4">
+      <Children>
+        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight">
+          <Children>
+            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="230" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@Label" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="266" SuggestedHeight="27" VerticalAlignment="Center">
+              <Children>
+                <FillBarWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ContainerWidget="ContainerWidget" FillWidget="FillBarParent\FillWidget" InitialAmountAsFloat="@Fill" MaxAmountAsFloat="1">
+                  <Children>
+                    <Widget Id="FillBarParent" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="250" SuggestedHeight="14" HorizontalAlignment="Center" VerticalAlignment="Center" MarginLeft="13" MarginRight="14">
+                      <Children>
+                        <Widget Id="FillWidget" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="250" SuggestedHeight="14" Sprite="Clan\progress_bar">
+                          <Children>
+                            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" Sprite="Clan\progress_bar_glow" />
+                          </Children>
+                        </Widget>
+                      </Children>
+                    </Widget>
+                    <Widget Id="ContainerWidget" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="Clan\progress_bar_frame" />
+                  </Children>
+                </FillBarWidget>
+              </Children>
+            </Widget>
+            <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" MarginLeft="10" Brush="Clan.Stat.Value.Text" Brush.TextHorizontalAlignment="Right" Text="@Value" />
+          </Children>
+        </ListPanel>
+        <HintWidget DataSource="{Hint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

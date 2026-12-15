@@ -20,12 +20,16 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\CoherentWarAI\Logic\TargetWeights.cs" Link="Logic\TargetWeights.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\GuardPatrolPlanner.cs" Link="Logic\GuardPatrolPlanner.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\PosturePlanner.cs" Link="Logic\PosturePlanner.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\PostureScoring.cs" Link="Logic\PostureScoring.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\PostureCarryOver.cs" Link="Logic\PostureCarryOver.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\EngagementHysteresis.cs" Link="Logic\EngagementHysteresis.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\GarrisonPlanner.cs" Link="Logic\GarrisonPlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\GarrisonTargetPlanner.cs" Link="Logic\GarrisonTargetPlanner.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\GarrisonDrillPlanner.cs" Link="Logic\GarrisonDrillPlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\DefensePanelSnapshot.cs" Link="Logic\DefensePanelSnapshot.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\DefensePanelPlanner.cs" Link="Logic\DefensePanelPlanner.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\NearbyForce.cs" Link="Logic\NearbyForce.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ChokepointAnalyzer.cs" Link="Logic\ChokepointAnalyzer.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ClaimPlanner.cs" Link="Logic\ClaimPlanner.cs" />
