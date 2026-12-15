@@ -73,11 +73,11 @@ namespace CoherentWarAI.Models
                     return result;
                 }
 
-                int drill = CoherentBorderDrill.DrillXp(mobileParty.CurrentSettlement, out _, troopRoster);
+                int drill = CoherentBorderDrill.DrillXp(mobileParty.CurrentSettlement, out _, out _, troopRoster);
                 CoherentWarAISettings settings = CoherentWarAISettings.Current;
                 if (drill > 0 && settings != null)
                 {
-                    float surcharge = GarrisonDrillPlanner.WageSurchargeFactor(drill, settings.BorderDrillWageSharePerXp);
+                    float surcharge = GarrisonDrillPlanner.WageSurchargeFactor(drill, settings.BorderDrillWagePerXp);
                     if (surcharge > 0f)
                     {
                         result.AddFactor(surcharge, DrillText);

@@ -151,7 +151,7 @@ namespace CoherentWarAI.UI.DefensePanel
             DrillRow = new DefenseRowVM
             {
                 Label = T("{=CWAI_DefDrillLabel}Border drill"),
-                Hint = new HintViewModel(new TextObject("{=CWAI_DefDrillHint}Daily experience the garrison gains from the border drill, and the extra wage it costs per day.")),
+                Hint = new HintViewModel(new TextObject("{=CWAI_DefDrillHint}Daily experience each man of the garrison gains from the border drill, and the extra wage it costs per day.")),
             };
 
             ApplySnapshot(snapshot);
@@ -389,9 +389,10 @@ namespace CoherentWarAI.UI.DefensePanel
                 : new TextObject("{=CWAI_DefPatrolNone}No detachment out")).ToString();
 
             DrillRow.Value = v.DrillXp > 0
-                ? new TextObject("{=CWAI_DefDrillValue}+{XP} XP/day, {GOLD} gold/day")
+                ? new TextObject("{=CWAI_DefDrillValue}+{XP} XP/day, {GOLD} gold/day (+{PERCENT} % wage)")
                     .SetTextVariable("XP", v.DrillXp)
-                    .SetTextVariable("GOLD", v.DrillGoldPerDay).ToString()
+                    .SetTextVariable("GOLD", v.DrillGoldPerDay)
+                    .SetTextVariable("PERCENT", v.DrillWagePercent).ToString()
                 : new TextObject("{=CWAI_DefDrillNone}No border drill").ToString();
         }
 

@@ -45,7 +45,7 @@ namespace CoherentWarAI.UI.DefensePanel
                 bool hasLimit = garrisonParty != null && garrisonParty.HasLimitedWage();
                 int limit = hasLimit ? garrisonParty.PaymentLimit : 0;
 
-                int drillXp = CoherentBorderDrill.DrillXp(settlement, out _);
+                int drillXp = CoherentBorderDrill.DrillXp(settlement, out _, out _);
                 int drillGold = 0;
                 if (drillXp > 0 && garrisonParty != null)
                 {
@@ -74,6 +74,9 @@ namespace CoherentWarAI.UI.DefensePanel
                         : 0f,
                     DrillXp = drillXp,
                     DrillGoldPerDay = drillGold,
+                    DrillWagePercent = drillXp > 0
+                        ? GarrisonDrillPlanner.WageSurchargePercent(drillXp, settings.BorderDrillWagePerXp)
+                        : 0,
                     PatrolEnabled = DefensePanelBehavior.IsPlayerPatrolEnabled(settlement),
                     DetachmentOut = detachmentOut,
                     DetachmentMen = detachmentMen,

@@ -31,6 +31,7 @@ namespace CoherentWarAI
             WarAiLog.WriteDigest();
             WarAiLog.Flush();
             WarPostureBehavior.ResetCampaignState();
+            BorderDrillBehavior.ResetCampaignState();
         }
 
         /// <summary>Per-frame: lets the defense panel and the war situation window see Esc while open.</summary>
@@ -92,6 +93,7 @@ namespace CoherentWarAI
                 campaignStarter.AddBehavior(new WarPostureBehavior());
                 campaignStarter.AddBehavior(new WarCoordinatorBehavior());
                 campaignStarter.AddBehavior(new ChokepointMapBehavior());
+                campaignStarter.AddBehavior(new BorderDrillBehavior());
                 campaignStarter.AddBehavior(new MapMarkerBehavior());
                 campaignStarter.AddBehavior(new SettingsSyncBehavior());
             }

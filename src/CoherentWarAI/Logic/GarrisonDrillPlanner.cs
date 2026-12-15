@@ -9,28 +9,63 @@ namespace CoherentWarAI.Logic
     /// </summary>
     public static class GarrisonDrillPlanner
     {
-        public const int DefaultDrillXp = 3;
+        /// <summary>Default maximum drill XP per man and day (vanilla castle training fields give 3 to 5).</summary>
+        public const int DefaultMaxXp = 10;
 
-        /// <summary>Wage surcharge per drill XP point: 3 XP cost +30 % garrison wage.</summary>
-        public const float DefaultWageSharePerXp = 0.10f;
+        /// <summary>Wage surcharge per drill XP point: 10 XP cost +30 % garrison wage.</summary>
+        public const float DefaultWagePerXp = 0.03f;
+
+        /// <summary>Exposure of a quiet plain border: 20 % of the maximum.</summary>
+        public const float BaseExposure = 0.2f;
+
+        /// <summary>Share of the exposure a perfect gateway adds.</summary>
+        public const float GatewayExposure = 0.4f;
+
+        /// <summary>Share of the exposure a fully threatened fief adds.</summary>
+        public const float ThreatExposure = 0.4f;
+
+        /// <summary>Gateway score from which the gateway share is full; observed scores top out near 0.44.</summary>
+        public const float GatewayFullScore = 0.40f;
 
         /// <summary>
-        /// Extra daily troop XP for one fortification. Zero for interior fiefs, without
-        /// war against a neighbour, or when the owner cannot pay the wage. Otherwise
-        /// the setting scaled by exposure: half at a plain border, full at a perfect
-        /// gateway.
+        /// Clan gold an AI owner needs before the drill applies. Vanilla
+        /// (DefaultClanFinanceModel.AddPartyExpense) stops paying AI garrisons once the clan
+        /// has under 8000 gold, and unpaid garrisons desert; 10000 leaves a margin.
         /// </summary>
-        public static int DrillXp(bool isBorder, bool facesEnemyAtWar, float gatewayScore01,
-            bool ownerCanPay, int drillXpSetting)
+        public const int AiClanMinGold = 10000;
+
+        /// <summary>Whether the owner clan can carry the surcharged wage (player: any gold, AI: <see cref="AiClanMinGold"/>).</summary>
+        public static bool OwnerCanPay(bool ownerIsPlayerClan, int clanGold)
         {
-            if (!isBorder || !facesEnemyAtWar || !ownerCanPay || drillXpSetting <= 0)
+            return ownerIsPlayerClan ? clanGold > 0 : clanGold >= AiClanMinGold;
+        }
+
+        /// <summary>
+        /// Daily XP per man for one fortification. Zero for interior fiefs, without war
+        /// against a neighbour, or when the owner cannot pay the wage. Otherwise
+        /// maxXp * exposure, where exposure is 0.2 at a quiet plain border, plus up to 0.4 for
+        /// the gateway value (full from 0.40) and up to 0.4 for the threat; rounded away from
+        /// zero, at least 1.
+        /// </summary>
+        /// <param name="threat01">Fief threat, 1 under siege, otherwise 0..1 (see PosturePlanner.FiefThreat).</param>
+        public static int DrillXp(bool isBorder, bool facesEnemyAtWar, float gatewayScore01, float threat01,
+            bool ownerCanPay, int maxXp)
+        {
+            if (!isBorder || !facesEnemyAtWar || !ownerCanPay || maxXp <= 0)
             {
                 return 0;
             }
 
-            float gateway = float.IsNaN(gatewayScore01) ? 0f : Math.Max(0f, Math.Min(1f, gatewayScore01));
-            float exposure = 0.5f + 0.5f * gateway;
-            return (int)Math.Round(drillXpSetting * exposure, MidpointRounding.AwayFromZero);
+            float exposure = BaseExposure
+                + GatewayExposure * Clamp01(gatewayScore01 / GatewayFullScore)
+                + ThreatExposure * Clamp01(threat01);
+            int xp = (int)Math.Round(maxXp * exposure, MidpointRounding.AwayFromZero);
+            return Math.Max(1, xp);
+        }
+
+        private static float Clamp01(float value)
+        {
+            return float.IsNaN(value) ? 0f : Math.Max(0f, Math.Min(1f, value));
         }
 
         /// <summary>
@@ -59,6 +94,12 @@ namespace CoherentWarAI.Logic
         public static float WageSurchargeFactor(int drillXp, float perXpShare)
         {
             return Math.Max(0, drillXp) * Math.Max(0f, perXpShare);
+        }
+
+        /// <summary>The wage surcharge as a whole percent (for display).</summary>
+        public static int WageSurchargePercent(int drillXp, float perXpShare)
+        {
+            return (int)Math.Round(WageSurchargeFactor(drillXp, perXpShare) * 100f, MidpointRounding.AwayFromZero);
         }
     }
 }

@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Changed
+
+- Border drill: the daily XP per man now scales with the gateway value and with the threat
+  of the fief (siege counts fully) instead of being a flat 2. Defaults: up to 10 XP, wage
+  surcharge 3 % per XP (at most +30 %). A quiet plain border gets 2 XP, a quiet gateway 6,
+  a fully threatened plain border 6, both 10.
+- Border drill: AI clans only drill their garrisons while they own at least 10000 gold
+  (vanilla stops paying AI garrisons below 8000 gold, and unpaid garrisons desert). The
+  player clan still needs any gold above 0.
+- Defense panel: the drill row also shows the wage surcharge in percent, for example
+  "+6 XP/day, 41 gold/day (+18 % wage)".
+- The two MCM values were renamed and reset to the new defaults: "Border drill XP"
+  (`BorderDrillXp`) is now "Border drill max XP" (`BorderDrillMaxXp`, 0 to 20, default 10),
+  and "Wage surcharge per drill XP" (`BorderDrillWageSharePerXp`) is now "Border drill wage
+  per XP" (`BorderDrillWagePerXp`, default 0.03). Own tuning of these two values must be
+  entered again.
+
+### Added
+
+- `BorderDrillBehavior`: measures the threat of all fortifications once per day and at
+  session launch for the drill. Nothing is saved.

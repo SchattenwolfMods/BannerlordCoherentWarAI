@@ -48,10 +48,13 @@ overrides of the vanilla decision models:
   is - and **chokepoints**, the fiefs that both face foreign ground and shield
   friendly ground behind them, are held hardest. Quiet interior holdings shrink
   instead, giving those troops back to the field army.
-- **Border drill:** garrisons of fortresses facing an enemy at war train harder
-  (extra daily troop XP, more at gateways). The owner pays for it through a
-  "Border drill" surcharge on the garrison wage, and only while the clan has gold and the
-  surcharged wage stays within the garrison's wage limit. The surcharge is part of the paid
+- **Border drill:** garrisons of fortresses facing an enemy at war train harder: up to
+  10 extra XP per man and day (a quiet plain border 2, a gateway or a threatened fief more;
+  vanilla castle training fields give 3 to 5). The owner pays for it through a
+  "Border drill" surcharge on the garrison wage (at most +30 % with the defaults), and only
+  while the clan can afford it (the player: any gold; AI clans: at least 10000 gold, since
+  vanilla stops paying AI garrisons below 8000) and the surcharged wage stays within the
+  garrison's wage limit. The surcharge is part of the paid
   wage; it is itemized in the defense panel (vanilla's clan finance shows no line for it).
 - **Defense panel:** a "Defense" entry in the keep and castle menus of your own fiefs
   (threat, garrison against known enemies, target size, one recommendation, patrol and drill

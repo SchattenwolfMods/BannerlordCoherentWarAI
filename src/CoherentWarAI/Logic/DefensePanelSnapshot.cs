@@ -66,6 +66,9 @@ namespace CoherentWarAI.Logic
         /// <summary>Gold per day the drill adds to the garrison wage.</summary>
         public int DrillGoldPerDay { get; set; }
 
+        /// <summary>Wage surcharge of the drill in whole percent (the share the wage model uses).</summary>
+        public int DrillWagePercent { get; set; }
+
         public bool PatrolEnabled { get; set; }
 
         /// <summary>Whether a patrol detachment is out right now.</summary>

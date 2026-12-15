@@ -230,15 +230,18 @@ namespace CoherentWarAI.Settings
         [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
         public bool EnableBorderDrill { get; set; } = true;
 
-        [SettingPropertyInteger("Border drill XP", 0, 10, "0", Order = 7, RequireRestart = false,
-            HintText = "Daily troop XP at a perfect gateway; a plain border gets half. For comparison, the vanilla castle training ground gives +3 to +5.")]
+        // Renamed from BorderDrillXp / BorderDrillWageSharePerXp: MCM stores values under the property
+        // name, so the old saved 3 XP and 0.10 per XP must not combine with the new scale (10 XP at
+        // 0.10 would double the wage). The new names start from the new defaults.
+        [SettingPropertyInteger("Border drill max XP", 0, 20, "0", Order = 7, RequireRestart = false,
+            HintText = "Maximum daily troop XP per man at the busiest border (a perfect gateway under full threat). A quiet plain border gets a fifth of it, a gateway or a threat adds up to two fifths each. For comparison, the vanilla castle training ground gives +3 to +5 per man and day.")]
         [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
-        public int BorderDrillXp { get; set; } = GarrisonDrillPlanner.DefaultDrillXp;
+        public int BorderDrillMaxXp { get; set; } = GarrisonDrillPlanner.DefaultMaxXp;
 
-        [SettingPropertyFloatingInteger("Wage surcharge per drill XP", 0f, 0.5f, "0.00", Order = 8, RequireRestart = false,
-            HintText = "Share of the garrison wage added for each point of drill XP. At 0.10 and 3 XP the garrison costs 30 % more.")]
+        [SettingPropertyFloatingInteger("Border drill wage per XP", 0f, 0.5f, "0.00", Order = 8, RequireRestart = false,
+            HintText = "Share of the garrison wage added for each point of drill XP. At 0.03 and 10 XP the garrison costs 30 % more.")]
         [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
-        public float BorderDrillWageSharePerXp { get; set; } = GarrisonDrillPlanner.DefaultWageSharePerXp;
+        public float BorderDrillWagePerXp { get; set; } = GarrisonDrillPlanner.DefaultWagePerXp;
 
         [SettingPropertyBool("Defense panel", Order = 9, RequireRestart = false,
             HintText = "Adds a \"Defense\" entry to the keep and castle menus of your own fiefs: threat, garrison against known enemies, target size, one recommendation, patrol and drill status.")]
@@ -485,8 +488,8 @@ namespace CoherentWarAI.Settings
 
             target.EnableGarrisonThreatAwareness = EnableGarrisonThreatAwareness;
             target.EnableBorderDrill = EnableBorderDrill;
-            target.BorderDrillXp = BorderDrillXp;
-            target.BorderDrillWageSharePerXp = BorderDrillWageSharePerXp;
+            target.BorderDrillMaxXp = BorderDrillMaxXp;
+            target.BorderDrillWagePerXp = BorderDrillWagePerXp;
             target.EnableDefensePanel = EnableDefensePanel;
             target.PlayerFiefPatrolDefault = PlayerFiefPatrolDefault;
             target.EnableGuardPatrols = EnableGuardPatrols;
