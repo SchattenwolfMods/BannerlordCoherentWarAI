@@ -44,35 +44,31 @@ namespace CoherentWarAI.Models
             threat = BorderDrillBehavior.GetThreat(settlement);
 
             // "Cannot pay" rule: an owner clan below the gold threshold cannot pay the surcharged
-            // wage, and a garrison whose wage limit the surcharged wage would exceed cannot either,
-            // so it gets no drill - cost and benefit share this one condition.
+            // wage, so it gets no drill. Under a wage limit the garrison drills only as hard as the
+            // limit allows - cost and benefit share both conditions.
             Clan clan = settlement.OwnerClan;
             bool ownerCanPay = clan != null
                 && GarrisonDrillPlanner.OwnerCanPay(clan == Clan.PlayerClan, clan.Gold);
 
             int xp = GarrisonDrillPlanner.DrillXp(true, true, gatewayScore, threat, ownerCanPay, settings.BorderDrillMaxXp);
-            if (xp > 0 && !WageFitsLimit(settlement, xp, settings, roster))
-            {
-                return 0;
-            }
-            return xp;
+            return xp > 0 ? AffordableXp(settlement, xp, settings, roster) : 0;
         }
 
         // HasLimitedWage / PaymentLimit read only the limit, never TotalWage. The base wage comes
         // from the wage model below ours, so this cannot recurse into our own GetTotalWage.
-        private static bool WageFitsLimit(Settlement settlement, int xp, CoherentWarAISettings settings, TroopRoster roster)
+        private static int AffordableXp(Settlement settlement, int xp, CoherentWarAISettings settings, TroopRoster roster)
         {
             MobileParty garrison = settlement.Town.GarrisonParty;
             if (garrison == null || !garrison.HasLimitedWage())
             {
-                return true;
+                return xp;
             }
             CoherentPartyWageModel model = CoherentPartyWageModel.Instance;
             if (model == null || !model.TryBaseWage(garrison, roster, out float baseResult, out float baseNumber))
             {
-                return true;
+                return xp;
             }
-            return GarrisonDrillPlanner.WageWithinLimit(true, garrison.PaymentLimit,
+            return GarrisonDrillPlanner.LargestXpWithinLimit(garrison.PaymentLimit,
                 baseResult, baseNumber, xp, settings.BorderDrillWagePerXp);
         }
     }
