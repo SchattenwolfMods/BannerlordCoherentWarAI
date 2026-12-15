@@ -54,6 +54,11 @@
       <HintPath>$(BannerlordModulesPath)\TestRig.Harness\bin\Win64_Shipping_Client\TestRig.Harness.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <!-- ScenariosSubModule sets the in-memory MCM page of the long-term variants (T-0632). -->
+    <Reference Include="MCMv5">
+      <HintPath>$(McmBinPath)\MCMv5.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="TaleWorlds.CampaignSystem">
       <HintPath>$(BannerlordBinPath)\TaleWorlds.CampaignSystem.dll</HintPath>
       <Private>False</Private>
@@ -114,6 +119,10 @@
     <Compile Include="GarrisonTelemetryScenario.cs" />
     <Compile Include="GuardPatrolScenario.cs" />
     <Compile Include="HealthScenario.cs" />
+    <Compile Include="LongTermRecorder.Armies.cs" />
+    <Compile Include="LongTermRecorder.cs" />
+    <Compile Include="LongTermScenario.cs" />
+    <Compile Include="LongTermVariants.cs" />
     <Compile Include="ScenarioWaits.cs" />
     <Compile Include="WarSituationScenario.cs" />
     <Compile Include="ScenariosSubModule.cs" />
