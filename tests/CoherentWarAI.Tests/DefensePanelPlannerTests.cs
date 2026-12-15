@@ -181,6 +181,7 @@ namespace CoherentWarAI.Tests
                 KnownEnemies = new[] { new KnownEnemyGroup("A", 300f, 5f), new KnownEnemyGroup("B", 200f, 9f) },
                 DrillXp = 3,
                 DrillGoldPerDay = 30,
+                DrillWagePercent = 9,
                 PatrolEnabled = true,
             };
 
@@ -198,6 +199,7 @@ namespace CoherentWarAI.Tests
             Assert.Equal(DefenseRecommendation.RaiseWageLimit, view.Recommendation);
             Assert.Equal(3, view.DrillXp);
             Assert.Equal(30, view.DrillGoldPerDay);
+            Assert.Equal(9, view.DrillWagePercent);
             Assert.True(view.PatrolEnabled);
             Assert.False(view.DetachmentOut);
         }

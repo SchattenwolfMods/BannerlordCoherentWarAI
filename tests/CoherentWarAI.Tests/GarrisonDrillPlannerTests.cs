@@ -1,3 +1,4 @@
+using System.Linq;
 using CoherentWarAI.Logic;
 using Xunit;
 
@@ -5,37 +6,124 @@ namespace CoherentWarAI.Tests
 {
     public class GarrisonDrillPlannerTests
     {
+        private const int Max = GarrisonDrillPlanner.DefaultMaxXp;
+
+        private static int Xp(float gateway, float threat, int max = Max)
+        {
+            return GarrisonDrillPlanner.DrillXp(true, true, gateway, threat, true, max);
+        }
+
         [Fact]
         public void Interior_GetsNoDrill()
         {
-            Assert.Equal(0, GarrisonDrillPlanner.DrillXp(false, true, 1f, true, 3));
+            Assert.Equal(0, GarrisonDrillPlanner.DrillXp(false, true, 1f, 1f, true, Max));
         }
 
         [Fact]
         public void PeaceOnTheBorder_GetsNoDrill()
         {
-            Assert.Equal(0, GarrisonDrillPlanner.DrillXp(true, false, 1f, true, 3));
+            Assert.Equal(0, GarrisonDrillPlanner.DrillXp(true, false, 1f, 1f, true, Max));
         }
 
         [Fact]
         public void OwnerWhoCannotPay_GetsNoDrill()
         {
-            Assert.Equal(0, GarrisonDrillPlanner.DrillXp(true, true, 1f, false, 3));
+            Assert.Equal(0, GarrisonDrillPlanner.DrillXp(true, true, 1f, 1f, false, Max));
         }
 
         [Theory]
-        [InlineData(0f, 3, 2)]     // exposure 0.5 -> 1.5 rounds away from zero
-        [InlineData(1f, 3, 3)]     // exposure 1
-        [InlineData(0.5f, 3, 2)]   // 2.25 -> 2
-        [InlineData(1f, 0, 0)]     // setting off
-        [InlineData(1f, -2, 0)]    // negative setting
-        [InlineData(-5f, 3, 2)]    // score clamps to 0
-        [InlineData(5f, 3, 3)]     // score clamps to 1
-        [InlineData(float.NaN, 3, 2)]
-        [InlineData(1f, 8, 8)]
-        public void Border_AtWar_ScalesWithGateway(float gateway, int setting, int expected)
+        [InlineData(0f, 0f, 2)]      // quiet plain border
+        [InlineData(0.40f, 0f, 6)]   // quiet gateway
+        [InlineData(0f, 1f, 6)]      // fully threatened plain border
+        [InlineData(0.40f, 1f, 10)]  // both
+        public void DefaultScale_HitsTheDesignedAnchors(float gateway, float threat, int expected)
         {
-            Assert.Equal(expected, GarrisonDrillPlanner.DrillXp(true, true, gateway, true, setting));
+            Assert.Equal(expected, Xp(gateway, threat));
+        }
+
+        [Fact]
+        public void ObservedGatewayValues_GiveDistinctGrowingXp()
+        {
+            int[] xp = new[] { 0.00f, 0.13f, 0.22f, 0.34f, 0.44f }.Select(g => Xp(g, 0f)).ToArray();
+
+            Assert.Equal(new[] { 2, 3, 4, 5, 6 }, xp);
+        }
+
+        [Fact]
+        public void Xp_IsMonotonicInGatewayAndThreat()
+        {
+            for (int t = 0; t <= 10; t++)
+            {
+                int previous = 0;
+                for (int g = 0; g <= 50; g++)
+                {
+                    int xp = Xp(g / 100f, t / 10f);
+                    Assert.True(xp >= previous);
+                    previous = xp;
+                }
+            }
+            for (int g = 0; g <= 10; g++)
+            {
+                int previous = 0;
+                for (int t = 0; t <= 20; t++)
+                {
+                    int xp = Xp(g / 25f, t / 20f);
+                    Assert.True(xp >= previous);
+                    previous = xp;
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(-5f, -5f, 2)]                 // both clamp to 0
+        [InlineData(5f, 5f, 10)]                  // both clamp to 1
+        [InlineData(float.NaN, float.NaN, 2)]     // NaN counts as 0
+        [InlineData(float.PositiveInfinity, 0f, 6)]
+        [InlineData(float.NegativeInfinity, 0f, 2)]
+        public void OutOfRangeInputs_AreClamped(float gateway, float threat, int expected)
+        {
+            Assert.Equal(expected, Xp(gateway, threat));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-2)]
+        public void SettingZeroOrNegative_SwitchesTheDrillOff(int setting)
+        {
+            Assert.Equal(0, Xp(1f, 1f, setting));
+        }
+
+        [Fact]
+        public void SmallSetting_StillGivesAtLeastOneXp()
+        {
+            Assert.Equal(1, Xp(0f, 0f, 1));   // 0.2 rounds to 0, lifted to 1
+        }
+
+        [Theory]
+        [InlineData(true, 1, true)]
+        [InlineData(true, 0, false)]
+        [InlineData(true, -50, false)]
+        [InlineData(false, 9999, false)]
+        [InlineData(false, 10000, true)]
+        [InlineData(false, 250000, true)]
+        public void OwnerCanPay_PlayerNeedsGold_AiNeedsTheMargin(bool player, int gold, bool expected)
+        {
+            Assert.Equal(expected, GarrisonDrillPlanner.OwnerCanPay(player, gold));
+        }
+
+        [Fact]
+        public void DefaultSurcharge_IsAtMostThirtyPercent()
+        {
+            for (int g = 0; g <= 50; g++)
+            {
+                for (int t = 0; t <= 10; t++)
+                {
+                    int xp = Xp(g / 100f, t / 10f);
+                    Assert.True(GarrisonDrillPlanner.WageSurchargeFactor(xp, GarrisonDrillPlanner.DefaultWagePerXp) <= 0.30f + 1e-4f);
+                }
+            }
+            Assert.Equal(30, GarrisonDrillPlanner.WageSurchargePercent(10, GarrisonDrillPlanner.DefaultWagePerXp));
+            Assert.Equal(18, GarrisonDrillPlanner.WageSurchargePercent(6, GarrisonDrillPlanner.DefaultWagePerXp));
         }
 
         [Theory]

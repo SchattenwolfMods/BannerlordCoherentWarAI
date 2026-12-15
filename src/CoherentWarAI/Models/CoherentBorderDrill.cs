@@ -18,11 +18,13 @@ namespace CoherentWarAI.Models
         /// Drill XP for a fortification, 0 when the feature is off or no drill applies.
         /// </summary>
         /// <param name="gatewayScore">Gateway score used for the exposure (0 when unknown).</param>
-        public static int DrillXp(Settlement settlement, out float gatewayScore, TroopRoster roster = null)
+        /// <param name="threat">Threat used for the exposure, read from the daily map (0 when unknown).</param>
+        public static int DrillXp(Settlement settlement, out float gatewayScore, out float threat, TroopRoster roster = null)
         {
             gatewayScore = 0f;
+            threat = 0f;
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
-            if (settings == null || !settings.EnableBorderDrill || settings.BorderDrillXp <= 0
+            if (settings == null || !settings.EnableBorderDrill || settings.BorderDrillMaxXp <= 0
                 || settlement?.Town == null || !settlement.IsFortification)
             {
                 return 0;
@@ -38,13 +40,17 @@ namespace CoherentWarAI.Models
 
             gatewayScore = ChokepointMapBehavior.HasComputedScores ? ChokepointMapBehavior.GetGatewayScore(settlement) : 0f;
 
-            // "Cannot pay" rule: a clan without gold cannot pay the surcharged wage, and a
-            // garrison whose wage limit the surcharged wage would exceed cannot either, so
-            // it gets no drill - cost and benefit share this one condition.
-            Clan clan = settlement.OwnerClan;
-            bool ownerCanPay = clan != null && clan.Gold > 0;
+            // Read from the daily map: never measured here, this path is asked often.
+            threat = BorderDrillBehavior.GetThreat(settlement);
 
-            int xp = GarrisonDrillPlanner.DrillXp(true, true, gatewayScore, ownerCanPay, settings.BorderDrillXp);
+            // "Cannot pay" rule: an owner clan below the gold threshold cannot pay the surcharged
+            // wage, and a garrison whose wage limit the surcharged wage would exceed cannot either,
+            // so it gets no drill - cost and benefit share this one condition.
+            Clan clan = settlement.OwnerClan;
+            bool ownerCanPay = clan != null
+                && GarrisonDrillPlanner.OwnerCanPay(clan == Clan.PlayerClan, clan.Gold);
+
+            int xp = GarrisonDrillPlanner.DrillXp(true, true, gatewayScore, threat, ownerCanPay, settings.BorderDrillMaxXp);
             if (xp > 0 && !WageFitsLimit(settlement, xp, settings, roster))
             {
                 return 0;
@@ -67,7 +73,7 @@ namespace CoherentWarAI.Models
                 return true;
             }
             return GarrisonDrillPlanner.WageWithinLimit(true, garrison.PaymentLimit,
-                baseResult, baseNumber, xp, settings.BorderDrillWageSharePerXp);
+                baseResult, baseNumber, xp, settings.BorderDrillWagePerXp);
         }
     }
 }

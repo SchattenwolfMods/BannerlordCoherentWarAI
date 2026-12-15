@@ -58,8 +58,8 @@ namespace CoherentWarAI.Settings
 
         // Slice G2 - border drill: extra garrison XP on an active front, paid via the garrison wage.
         public bool EnableBorderDrill = true;
-        public int BorderDrillXp = GarrisonDrillPlanner.DefaultDrillXp;
-        public float BorderDrillWageSharePerXp = GarrisonDrillPlanner.DefaultWageSharePerXp;
+        public int BorderDrillMaxXp = GarrisonDrillPlanner.DefaultMaxXp;
+        public float BorderDrillWagePerXp = GarrisonDrillPlanner.DefaultWagePerXp;
 
         // Slice G3 - defense panel for player fiefs; patrol default applies to fiefs without an explicit choice.
         public bool EnableDefensePanel = true;
