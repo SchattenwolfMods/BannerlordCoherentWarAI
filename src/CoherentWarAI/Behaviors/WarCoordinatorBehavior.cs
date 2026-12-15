@@ -77,6 +77,16 @@ namespace CoherentWarAI.Behaviors
             return _primaryEnemies.TryGetValue(ourFaction, out IFaction primary) && primary == targetFaction;
         }
 
+        /// <summary>The enemy this faction has decided to finish first, or null when it has none.</summary>
+        public static IFaction GetPrimaryEnemy(IFaction faction)
+        {
+            if (faction == null)
+            {
+                return null;
+            }
+            return _primaryEnemies.TryGetValue(faction, out IFaction primary) ? primary : null;
+        }
+
         /// <summary>
         /// Picks one war per realm to press. The choice is where our territory
         /// actually meets theirs: the front with the most contact is the one that

@@ -61,5 +61,55 @@
     <string id="CWAI_DefenseMenuHint" text="Bedrohung, Garnison gegen bekannte Feinde, Sollstärke und Patrouille dieser Festung." />
     <string id="CWAI_GarrisonThreatRecruit" text="Bedrohte Siedlung" />
     <string id="CWAI_GuardPatrolName" text="{SETTLEMENT}-Wache" />
+    <string id="CWAI_WarMsgSighting" text="Feindheer ({STRENGTH}) bei {SETTLEMENT} gesichtet." />
+    <string id="CWAI_WarMsgSiege" text="{SETTLEMENT} wird von {ENEMY} belagert." />
+    <string id="CWAI_WarMsgUnknownForce" text="einer feindlichen Streitmacht" />
+    <string id="CWAI_WsTitle" text="Kriegslage" />
+    <string id="CWAI_WsSecPosture" text="Haltung" />
+    <string id="CWAI_WsSecMarshals" text="Marschälle" />
+    <string id="CWAI_WsSecEnemy" text="Hauptfeind" />
+    <string id="CWAI_WsSecFiefs" text="Bedrohte Lehen" />
+    <string id="CWAI_WsSecSightings" text="Jüngste Sichtungen" />
+    <string id="CWAI_WsSecPatrols" text="See-Patrouillen" />
+    <string id="CWAI_WsClose" text="Schließen" />
+    <string id="CWAI_WsCloseHint" text="Schließt das Fenster. Esc oder die Fenstertaste tut dasselbe." />
+    <string id="CWAI_WsThreatLabel" text="Bedrohte Fläche" />
+    <string id="CWAI_WsThreatHint" text="Anteil der befestigten Fläche deines Reichs, der bedroht ist: Eine Belagerung oder ein Feind nahe dem Tor zählt voll. Der Balken ist voll, wenn das ganze Reich bedroht ist. Ein hoher Anteil hält die meisten Lords in der Verteidigung." />
+    <string id="CWAI_WsAttackersLabel" text="Lords, die angreifen dürfen" />
+    <string id="CWAI_WsAttackersHint" text="Lords deines Reichs, die heute in die Offensive dürfen, von allen Lords, die am Krieg teilnehmen. Die übrigen verteidigen." />
+    <string id="CWAI_WsOffenseLabel" text="Offensive" />
+    <string id="CWAI_WsOffenseHint" text="Marschälle, die die Eroberungen deines Reichs führen." />
+    <string id="CWAI_WsDefenseLabel" text="Verteidigung" />
+    <string id="CWAI_WsDefenseHint" text="Der Marschall, der den eigenen Boden hält: Haltung, Zugangsfestungen und Entsatz von Lehen." />
+    <string id="CWAI_WsNavalLabel" text="See" />
+    <string id="CWAI_WsNavalHint" text="Der Admiral, der die Seewege und Häfen deines Reichs führt." />
+    <string id="CWAI_WsEnemyLabel" text="Zuerst zu besiegender Feind" />
+    <string id="CWAI_WsEnemyHint" text="Der Krieg, den dein Reich zuerst vorantreibt: die Front, an der euer Gebiet am meisten an ihres grenzt." />
+    <string id="CWAI_WsNoFiefs" text="Kein Lehen deines Reichs ist bedroht." />
+    <string id="CWAI_WsFiefsHint" text="Belagerte Lehen zuerst, dann solche mit Feind vor dem Tor, das am stärksten bedrohte zuerst. Die Zahl ist die Bedrohung gegen die Verteidigung des Lehens." />
+    <string id="CWAI_WsNoSightings" text="Deinem Reich ist keine feindliche Streitmacht bekannt." />
+    <string id="CWAI_WsSightingsHint" text="Feindliche Streitmächte, die die Lords deines Reichs gemeldet haben, die neuesten zuerst. Ort und Stärke gelten zum Zeitpunkt der Meldung, nicht live. Die Stärke ist die Schätzung für die Streitmacht." />
+    <string id="CWAI_WsNoPatrols" text="Keine See-Patrouille ist unterwegs." />
+    <string id="CWAI_WsPatrolsHint" text="See-Patrouillen, die dein Admiral befohlen hat und die noch laufen, mit dem Hafen, an dem sie verankert sind." />
+    <string id="CWAI_WsContext" text="{REALM} - was dein Reich weiß" />
+    <string id="CWAI_WsThreatValue" text="{PERCENT} % der Fläche" />
+    <string id="CWAI_WsAttackersValue" text="{ALLOWED} von {TOTAL}" />
+    <string id="CWAI_WsNoEnemy" text="Keiner gewählt" />
+    <string id="CWAI_WsMoreFiefs" text="und {COUNT} weitere Lehen" />
+    <string id="CWAI_WsMoreSightings" text="und {COUNT} weitere Sichtungen" />
+    <string id="CWAI_WsMorePatrols" text="und {COUNT} weitere Patrouillen" />
+    <string id="CWAI_WsReasonSiege" text="Belagert" />
+    <string id="CWAI_WsReasonGate" text="Feind vor dem Tor" />
+    <string id="CWAI_WsFiefThreat" text="{PERCENT} % Bedrohung" />
+    <string id="CWAI_WsUnknownForce" text="Eine feindliche Streitmacht" />
+    <string id="CWAI_WsArmyName" text="{NAME} (Heer)" />
+    <string id="CWAI_WsAge" text="vor {HOURS} Std." />
+    <string id="CWAI_WsStrength" text="Stärke {STRENGTH}" />
+    <string id="CWAI_WsUnknownLord" text="Ein Lord" />
+    <string id="CWAI_WsPatrolOpenSea" text="auf einem Seeweg" />
+    <string id="CWAI_WsPatrolPort" text="bei {PORT}" />
+    <string id="CWAI_WsNoMarshal" text="Niemand ernannt" />
+    <string id="CWAI_WsHoldersMore" text="{NAMES} und {COUNT} weitere" />
+    <string id="CWAI_WsUnavailable" text="Die Kriegslage ist gerade nicht verfügbar." />
   </strings>
 </base>

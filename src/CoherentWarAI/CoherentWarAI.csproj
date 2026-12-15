@@ -125,6 +125,10 @@
     <Compile Include="Behaviors\WarCoordinatorBehavior.cs" />
     <Compile Include="Behaviors\WarPostureBehavior.cs" />
     <Compile Include="Logic\ClaimPlanner.cs" />
+    <Compile Include="Logic\MessageDebounce.cs" />
+    <Compile Include="Logic\ThreatenedFiefs.cs" />
+    <Compile Include="Logic\KnownSighting.cs" />
+    <Compile Include="Behaviors\WarMessageBehavior.cs" />
     <Compile Include="Logic\DelegationPlanner.cs" />
     <Compile Include="Logic\MarshalPlanner.cs" />
     <Compile Include="Behaviors\SightingNetworkBehavior.cs" />
@@ -159,6 +163,13 @@
     <Compile Include="UI\DefensePanel\DefensePanelLauncher.cs" />
     <Compile Include="UI\DefensePanel\DefensePanelSnapshotBuilder.cs" />
     <Compile Include="UI\DefensePanel\DefensePanelVM.cs" />
+    <Compile Include="Logic\WarSituationSnapshot.cs" />
+    <Compile Include="Logic\WarSituationPlanner.cs" />
+    <Compile Include="Logic\WarSituationKeys.cs" />
+    <Compile Include="UI\WarSituation\WarSituationSnapshotBuilder.cs" />
+    <Compile Include="UI\WarSituation\WarSituationVM.cs" />
+    <Compile Include="UI\WarSituation\WarSituationLauncher.cs" />
+    <Compile Include="UI\WarSituation\WarSituationMapView.cs" />
     <Compile Include="Models\CoherentBorderDrill.cs" />
     <Compile Include="Models\CoherentDailyTroopXpBonusModel.cs" />
     <Compile Include="Models\CoherentPartyWageModel.cs" />

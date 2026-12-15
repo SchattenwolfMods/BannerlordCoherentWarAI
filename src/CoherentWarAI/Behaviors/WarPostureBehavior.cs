@@ -114,6 +114,7 @@ namespace CoherentWarAI.Behaviors
         {
             _marshals = new HashSet<MobileParty>();
             _postures = new Dictionary<MobileParty, Posture>();
+            ThreatenedCache.Clear();
         }
 
         /// <summary>Posture is derived from live state; nothing to save.</summary>
@@ -191,7 +192,9 @@ namespace CoherentWarAI.Behaviors
                 return;
             }
 
-            float threatRatio = CalculateThreatRatio(kingdom);
+            List<ThreatenedFief<Settlement>> threatened = new List<ThreatenedFief<Settlement>>();
+            float threatRatio = CalculateThreatRatio(kingdom, threatened);
+            StoreThreatenedFiefs(kingdom, threatened);
             int aggressiveSlots = PosturePlanner.AggressiveSlotCount(
                 _candidates.Count, threatRatio, settings.AggressiveShare, settings.MinimumDefenders);
 
@@ -404,7 +407,42 @@ namespace CoherentWarAI.Behaviors
             return kingdom == null ? 0f : CalculateThreatRatio(kingdom);
         }
 
-        private static float CalculateThreatRatio(Kingdom kingdom)
+        private static readonly ThreatenedFiefCache<Kingdom, Settlement> ThreatenedCache
+            = new ThreatenedFiefCache<Kingdom, Settlement>();
+
+        private static int Today
+        {
+            get { return (int)CampaignTime.Now.ToDays; }
+        }
+
+        private static void StoreThreatenedFiefs(Kingdom kingdom, List<ThreatenedFief<Settlement>> threatened)
+        {
+            ThreatenedFiefs.SortByUrgency(threatened);
+            ThreatenedCache.Store(kingdom, Today, threatened);
+        }
+
+        /// <summary>
+        /// The realm's threatened fortifications with their reason (siege, or enemy before
+        /// the gate), most urgent first. Measured once per game day - by the posture pass,
+        /// or on first request - and served from that cache afterwards. Read-only.
+        /// </summary>
+        public static IReadOnlyList<ThreatenedFief<Settlement>> GetThreatenedFiefs(Kingdom kingdom)
+        {
+            if (kingdom == null || Campaign.Current == null)
+            {
+                return new ThreatenedFief<Settlement>[0];
+            }
+            if (ThreatenedCache.TryGet(kingdom, Today, out List<ThreatenedFief<Settlement>> cached))
+            {
+                return cached;
+            }
+            List<ThreatenedFief<Settlement>> measured = new List<ThreatenedFief<Settlement>>();
+            CalculateThreatRatio(kingdom, measured);
+            StoreThreatenedFiefs(kingdom, measured);
+            return measured;
+        }
+
+        private static float CalculateThreatRatio(Kingdom kingdom, List<ThreatenedFief<Settlement>> threatened = null)
         {
             // Measured with the garrison's own threat measure (T-0143), not vanilla's
             // NearbyLand/NavalThreatIntensity: that counts bandits and the realm's own
@@ -443,6 +481,11 @@ namespace CoherentWarAI.Behaviors
                     }
                 }
                 summed += PosturePlanner.FiefThreat(underSiege, atWar, activeThreat);
+                if (threatened != null
+                    && ThreatenedFiefs.TryClassify(underSiege, atWar, activeThreat, out FiefThreatReason reason, out float fiefThreat))
+                {
+                    threatened.Add(new ThreatenedFief<Settlement>(settlement, reason, fiefThreat));
+                }
             }
 
             return PosturePlanner.ThreatRatio(summed, total);

@@ -210,6 +210,124 @@ namespace CoherentWarAI.Behaviors
             into.Sort((a, b) => a.Distance.CompareTo(b.Distance));
         }
 
+        private static readonly Dictionary<MobileParty, Sighting> KnownLatestScratch = new Dictionary<MobileParty, Sighting>();
+        private static readonly Dictionary<MobileParty, float> KnownAbsorbedScratch = new Dictionary<MobileParty, float>();
+
+        /// <summary>
+        /// The enemy forces this realm itself knows about: its own lords' reports (knowledge
+        /// only - never the live map), each force once by its latest report, a party last
+        /// seen inside an army left out, destroyed or disbanded forces left out. Under the
+        /// network's own relay rule (<see cref="SightingNetwork.HasReached"/>, as in
+        /// <see cref="CollectKnownEnemiesNear"/>) a report counts as known once word has
+        /// reached at least one settlement of the realm, so a far lord's sighting is not
+        /// realm-wide knowledge at once. Read-only; appends to <paramref name="into"/>,
+        /// newest first. <paramref name="maxAgeHours"/> (when above 0) and
+        /// <paramref name="armiesOnly"/> are applied before any name or DTO is built.
+        /// Empty when the network is off.
+        /// </summary>
+        public static void CollectKnownSightings(Kingdom realm, List<KnownSighting> into, float maxAgeHours = 0f, bool armiesOnly = false)
+        {
+            CoherentWarAISettings settings = CoherentWarAISettings.Current;
+            if (realm == null || into == null || Sightings.Count == 0 || settings == null
+                || !settings.EnableSightingNetwork || Campaign.Current == null)
+            {
+                return;
+            }
+            float distanceUnit = Campaign.Current.GetAverageDistanceBetweenClosestTwoTownsWithNavigationType(
+                MobileParty.NavigationType.Default);
+            if (distanceUnit <= 0f)
+            {
+                return;
+            }
+
+            Dictionary<MobileParty, Sighting> latest = KnownLatestScratch;
+            Dictionary<MobileParty, float> absorbedHoursAgo = KnownAbsorbedScratch;
+            latest.Clear();
+            absorbedHoursAgo.Clear();
+            int first = into.Count;
+            // Static scratch: always emptied again, even if a sighting throws, so no party outlives a campaign.
+            try
+            {
+                foreach (Sighting sighting in Sightings)
+                {
+                    if (sighting.Observer != realm || sighting.Party == null || !sighting.Party.IsActive)
+                    {
+                        continue;
+                    }
+                    float hours = sighting.When.ElapsedHoursUntilNow;
+                    if (maxAgeHours > 0f && hours > maxAgeHours)
+                    {
+                        continue;
+                    }
+                    if (!latest.TryGetValue(sighting.Party, out Sighting held) || sighting.When >= held.When)
+                    {
+                        latest[sighting.Party] = sighting;
+                    }
+                    if (sighting.Members != null)
+                    {
+                        foreach (MobileParty member in sighting.Members)
+                        {
+                            if (!absorbedHoursAgo.TryGetValue(member, out float seenInArmy) || hours < seenInArmy)
+                            {
+                                absorbedHoursAgo[member] = hours;
+                            }
+                        }
+                    }
+                }
+
+                foreach (KeyValuePair<MobileParty, Sighting> entry in latest)
+                {
+                    Sighting sighting = entry.Value;
+                    if (armiesOnly && sighting.Members == null)
+                    {
+                        continue;
+                    }
+                    float age = sighting.When.ElapsedHoursUntilNow;
+                    if (absorbedHoursAgo.TryGetValue(entry.Key, out float absorbed) && age >= absorbed)
+                    {
+                        continue;
+                    }
+                    Vec2 spot = sighting.Where.ToVec2();
+                    if (!WordHasReachedRealm(realm, spot, age, settings, distanceUnit))
+                    {
+                        continue;
+                    }
+                    string name = sighting.Party.LeaderHero?.Name?.ToString() ?? sighting.Party.Name?.ToString() ?? string.Empty;
+                    string id = sighting.Party.LeaderHero?.StringId ?? sighting.Party.StringId;
+                    into.Add(new KnownSighting(id, name, sighting.Members != null, sighting.EnemyStrength, spot.x, spot.y, age));
+                }
+            }
+            finally
+            {
+                latest.Clear();
+                absorbedHoursAgo.Clear();
+            }
+            into.Sort(first, into.Count - first, SightingAgeComparer.Instance);
+        }
+
+        private static bool WordHasReachedRealm(Kingdom realm, Vec2 spot, float hoursAgo, CoherentWarAISettings settings, float distanceUnit)
+        {
+            foreach (Settlement settlement in realm.Settlements)
+            {
+                if (SightingNetwork.HasReached(spot.Distance(settlement.Position.ToVec2()), hoursAgo,
+                    settings.SightingRelaySpeed, distanceUnit))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private sealed class SightingAgeComparer : IComparer<KnownSighting>
+        {
+            public static readonly SightingAgeComparer Instance = new SightingAgeComparer();
+
+            public int Compare(KnownSighting a, KnownSighting b)
+            {
+                return a.AgeHours.CompareTo(b.AgeHours);
+            }
+        }
+
         public override void RegisterEvents()
         {
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, OnHourlyTick);

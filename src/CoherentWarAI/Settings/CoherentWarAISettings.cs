@@ -223,6 +223,20 @@ namespace CoherentWarAI.Settings
         /// </summary>
         public bool ShowUnknownSettlementMarkers = true;
 
+        // War messages - read-only notices about the player's own realm (slice 1).
+        public bool EnableWarMessages = true;
+        public bool WarMessageSighting = true;
+        public bool WarMessageSiege = true;
+
+        /// <summary>Sighted armies below this strength are not announced.</summary>
+        public float WarMessageMinStrength = 300f;
+
+        // War situation window (slice 2): read-only overview on the map.
+        public bool EnableWarSituationWindow = true;
+
+        /// <summary>InputKey name that toggles the window, or <see cref="WarSituationKeys.None"/>.</summary>
+        public string WarSituationKey = WarSituationKeys.Default;
+
         // Bandit hunting - idle defenders police the realm.
         public bool EnableBanditHunting = true;
         public float BanditMaxThreatRatio = BanditHuntPlanner.DefaultMaxThreatRatio;

@@ -122,6 +122,91 @@ namespace CoherentWarAI.Behaviors
             return _delegations.TryGetValue(kingdom, out DelegationTable table) && table.HolderFor(domain) == hero.StringId;
         }
 
+        /// <summary>
+        /// The heroes holding this single domain today: the delegated marshal, the king when
+        /// he reclaimed it, and for Offense also the posture pass's published holders.
+        /// Read-only, no duplicates; empty for a kingdom with no appointment yet. The king
+        /// counts as holder when he has taken a domain back (empty holder id).
+        /// <paramref name="domain"/> must be Defense, Offense or Naval.
+        /// </summary>
+        public static List<Hero> GetDomainHolders(Kingdom kingdom, Domain domain)
+        {
+            List<Hero> holders = new List<Hero>();
+            if (kingdom == null)
+            {
+                return holders;
+            }
+            if (domain == Domain.Offense && _offenseHolders.TryGetValue(kingdom, out HashSet<Hero> offenseHolders))
+            {
+                foreach (Hero hero in offenseHolders)
+                {
+                    holders.Add(hero);
+                }
+            }
+            if (_delegations.TryGetValue(kingdom, out DelegationTable table))
+            {
+                string holderId = table.HolderFor(domain);
+                Hero holder = holderId == "" ? kingdom.Leader : FindKingdomHero(kingdom, holderId);
+                if (holder != null && !holders.Contains(holder))
+                {
+                    holders.Add(holder);
+                }
+            }
+            return holders;
+        }
+
+        private static Hero FindKingdomHero(Kingdom kingdom, string heroId)
+        {
+            foreach (Hero hero in kingdom.Heroes)
+            {
+                if (hero.StringId == heroId)
+                {
+                    return hero;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>One naval patrol a realm's admiral has running.</summary>
+        public struct ActiveNavalPatrol
+        {
+            public Hero Lord;
+
+            /// <summary>Anchor port's settlement id, or "" for a lane given as a point.</summary>
+            public string PortId;
+
+            public float TargetX, TargetY;
+        }
+
+        /// <summary>The naval patrols currently ordered in this kingdom (unexpired, read-only).</summary>
+        public static List<ActiveNavalPatrol> GetActiveNavalPatrols(Kingdom kingdom)
+        {
+            List<ActiveNavalPatrol> patrols = new List<ActiveNavalPatrol>();
+            if (kingdom == null || _orders.Count == 0)
+            {
+                return patrols;
+            }
+            float nowHours = (float)CampaignTime.Now.ToHours;
+            foreach (KeyValuePair<DomainKey<Hero>, Order> pair in _orders)
+            {
+                Order order = pair.Value;
+                Hero lord = pair.Key.Owner;
+                if (!order.IsNaval || order.Verb != OrderVerb.Patrol || !order.IsActive(nowHours)
+                    || lord?.Clan?.Kingdom != kingdom)
+                {
+                    continue;
+                }
+                patrols.Add(new ActiveNavalPatrol
+                {
+                    Lord = lord,
+                    PortId = order.TargetSettlementId ?? "",
+                    TargetX = order.TargetX,
+                    TargetY = order.TargetY
+                });
+            }
+            return patrols;
+        }
+
         /// <summary>Whether this party is bound by an active directive right now - the single predicate other subsystems yield to (SPEC SS5.2).</summary>
         public static bool HasDirective(MobileParty party)
         {

@@ -74,6 +74,11 @@
       <HintPath>$(BannerlordBinPath)\TaleWorlds.ObjectSystem.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <!-- Widget.Size is a System.Numerics.Vector2 (layout checks in DefensePanelScenario). -->
+    <Reference Include="System.Numerics.Vectors">
+      <HintPath>$(BannerlordBinPath)\System.Numerics.Vectors.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="TaleWorlds.GauntletUI">
       <HintPath>$(BannerlordBinPath)\TaleWorlds.GauntletUI.dll</HintPath>
       <Private>False</Private>
@@ -109,6 +114,7 @@
     <Compile Include="GuardPatrolScenario.cs" />
     <Compile Include="HealthScenario.cs" />
     <Compile Include="ScenarioWaits.cs" />
+    <Compile Include="WarSituationScenario.cs" />
     <Compile Include="ScenariosSubModule.cs" />
   </ItemGroup>
   <ItemGroup>

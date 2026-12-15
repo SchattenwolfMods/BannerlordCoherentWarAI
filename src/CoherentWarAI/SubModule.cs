@@ -3,6 +3,7 @@ using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Models;
 using CoherentWarAI.Settings;
 using CoherentWarAI.UI.DefensePanel;
+using CoherentWarAI.UI.WarSituation;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
@@ -25,15 +26,18 @@ namespace CoherentWarAI
         {
             base.OnGameEnd(game);
             DefensePanelLauncher.Close();
+            WarSituationLauncher.Close();
             WarAiLog.Flush();
             WarPostureBehavior.ResetCampaignState();
         }
 
-        /// <summary>Per-frame: lets the defense panel see Esc while it is open.</summary>
+        /// <summary>Per-frame: lets the defense panel and the war situation window see Esc while open.</summary>
         protected override void OnApplicationTick(float dt)
         {
             base.OnApplicationTick(dt);
             DefensePanelLauncher.Tick();
+            WarSituationLauncher.Tick();
+            WarSituationMapView.EnsureRegistered(dt);
         }
 
         protected override void InitializeGameStarter(Game game, IGameStarter gameStarterObject)
@@ -76,6 +80,7 @@ namespace CoherentWarAI
                 campaignStarter.AddBehavior(new GuardPatrolBehavior());
                 campaignStarter.AddBehavior(new BanditHuntBehavior());
                 campaignStarter.AddBehavior(new SightingNetworkBehavior());
+                campaignStarter.AddBehavior(new WarMessageBehavior());
                 // Registered before WarPostureBehavior so it runs AFTER it (reverse
                 // registration, see the comment below): it consumes the Offense
                 // holders WarPostureBehavior.AppointMarshals publishes this same tick.
