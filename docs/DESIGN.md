@@ -74,7 +74,8 @@ only for the main party's wage tooltips, so for garrisons the line (and the gold
 is shown in the defense panel, not in the clan finance screen. Both models read one helper
 (`CoherentBorderDrill`), so cost and benefit share their conditions. The XP bonus
 is added, not multiplied, because vanilla's garrison XP routine returns early when
-the bonus is not positive. One `[Drill]` log line per drilling fief and day.
+the bonus is not positive. The detailed log has one `[Drill]` line per drilling fief and day; the
+compact log counts the grants and summarises them weekly (see "Decision log" below).
 
 #### Defense panel (G3)
 Player fiefs get a "Defense" option in the `town_keep` and `castle` menus, inserted right
@@ -132,7 +133,10 @@ saveable types; on load, stale entries are dropped and unlisted parties named li
 are adopted and sent home (matched by home settlement and the localized name, so the game
 language does not matter; the factory cannot set a StringId). Player fiefs patrol only when
 the per-fief switch in the defense panel is on (default `PlayerFiefPatrolDefault`, off). Switching the feature off or the MCM recall button sends
-all patrols home. Log category `[Patrol]`.
+all patrols home. Log category `[Patrol]`: the detailed log has a line per dispatch, engagement,
+ending and merge; the compact log counts those weekly and keeps only the abnormal lines (aborted or
+failed dispatch, adopted or disbanded party, no fortress reachable, merge postponed, incomplete or
+given up, settings warning), each at most once per party or fortress until its state changes.
 
 ### Slice B - Strategic coordinator (`CampaignBehaviorBase`)
 A per-kingdom strategic layer that derives fronts and per-objective "claims" from
@@ -146,6 +150,29 @@ objectives. State is derived, never persisted - the mod is add/remove safe.
   scope; this mod coexists with the Diplomacy mod instead of overriding
   `DiplomacyModel`.
 - **Battle/tactical AI** is untouched; this is campaign-map strategy only.
+
+## Decision log
+`WarAiLog` writes in one of two modes, chosen by the MCM switch "Detailed decision log"
+(`DetailedDecisionLog`, off by default, read again hourly so it can flip mid-campaign;
+`EnableLogging` off still means no file at all, errors to the game's own log).
+- **Compact (default):** a real 31-day session wrote 431 KB in the detailed format; the compact
+  log targets well under 50 KB per 30 days. It keeps `[Init]`, `[Error]`, `[Outcome]`, the weekly
+  `[Map]`, `[Panel]`, `[Hysteresis]`, `[MapMarker]`, `[WarSituation]` and `[Score]` as before, the
+  command launch and chain lines, delegations, non-zero contention, the abnormal patrol lines,
+  one `[Focus]` line when a realm's chosen enemy changes, and one `[Gateway]` line (top five) when
+  that list changes, and once at launch. Everything that repeats daily is counted instead
+  (`LogDigest`: posture averages per realm, the day's effect shares, drill grants, naval orders
+  and drops, patrol steps) and written under a "week in review" heading right after the weekly map
+  and once more when the game ends. Lines about something that can happen at any time of day
+  (`WarAiLog.WriteEvent`) carry the in-game date as a prefix, because the compact log has no daily
+  headings. `ChangeGate` keeps a repeating fact out of the log until its value changes.
+- **Detailed:** every line and heading exactly as before, which `tools/Check-CommandLog.ps1` and
+  `tools/Compare-Ac25a.ps1` parse; the `[Init]` lines end in `, detailed log: True`. Nothing is
+  collected for the weekly summary. The test rig switches it on for every campaign
+  (`tests/InGame/README.md`); `Check-CommandLog.ps1` stops with one message on a log whose `[Init]`
+  line says `detailed log: False`.
+Call sites choose by method: `Write` (both modes), `WriteDetail` / `SectionDetail` (detailed only),
+`WriteEvent` (both, dated in compact), and `WarAiLog.Digest` guarded by `WarAiLog.Summarizing`.
 
 ## Compatibility notes
 - Each model override extends the previously registered model of its type

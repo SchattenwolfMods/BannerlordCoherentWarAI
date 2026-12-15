@@ -27,6 +27,8 @@ namespace CoherentWarAI
             base.OnGameEnd(game);
             DefensePanelLauncher.Close();
             WarSituationLauncher.Close();
+            // Quitting mid-week must not lose what the compact log has collected so far.
+            WarAiLog.WriteDigest();
             WarAiLog.Flush();
             WarPostureBehavior.ResetCampaignState();
         }
@@ -52,6 +54,7 @@ namespace CoherentWarAI
                 CoherentWarAISettings settings = CoherentWarAISettings.Current;
                 WarAiLog.Enabled = settings.EnableLogging;
                 WarAiLog.VerboseScoring = settings.VerboseScoreLogging;
+                WarAiLog.Diagnostics = settings.DetailedDecisionLog;
                 WarAiLog.Start();
                 WarAiLog.Write("Init", "CoherentWarAI active. Target de-greed: " + settings.EnableTargetDeGreed
                     + ", defensive posture: " + settings.EnableDefensivePosture
@@ -60,7 +63,8 @@ namespace CoherentWarAI
                     + ", route analysis: " + settings.EnableChokepointAnalysis
                     + ", coordination: " + settings.EnableCoordination
                     + ", marshal doctrine: " + settings.EnableMarshalDoctrine
-                    + ", chain of command: " + settings.EnableChainOfCommand);
+                    + ", chain of command: " + settings.EnableChainOfCommand
+                    + ", detailed log: " + settings.DetailedDecisionLog);
 
                 // Last-registered model wins; we extend the default and call base,
                 // so any other TargetScoreCalculatingModel already registered keeps

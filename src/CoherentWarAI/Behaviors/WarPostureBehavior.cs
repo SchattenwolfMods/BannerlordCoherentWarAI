@@ -157,7 +157,7 @@ namespace CoherentWarAI.Behaviors
                 return;
             }
 
-            WarAiLog.Section(WarAiLog.GameDate() + " - war posture");
+            WarAiLog.SectionDetail(WarAiLog.GameDate() + " - war posture");
             _marshals = new HashSet<MobileParty>();
             // Built aside and published after every realm is done, so readers keep
             // yesterday's postures until today's are complete. Stays empty with the
@@ -200,10 +200,19 @@ namespace CoherentWarAI.Behaviors
 
             // "of realm threatened" is the mean fief threat since T-0143. The wording
             // stays: tools/Check-CommandLog.ps1 and Compare-Ac25a.ps1 parse this line.
-            WarAiLog.Write("Posture", string.Format(
-                "{0}: {1} parties, {2} war(s), {3:P0} of realm threatened -> {4} may attack, {5} defend",
-                kingdom.Name, _candidates.Count, kingdom.FactionsAtWarWith.Count,
-                threatRatio, aggressiveSlots, _candidates.Count - aggressiveSlots));
+            if (WarAiLog.Diagnostics)
+            {
+                WarAiLog.Write("Posture", string.Format(
+                    "{0}: {1} parties, {2} war(s), {3:P0} of realm threatened -> {4} may attack, {5} defend",
+                    kingdom.Name, _candidates.Count, kingdom.FactionsAtWarWith.Count,
+                    threatRatio, aggressiveSlots, _candidates.Count - aggressiveSlots));
+            }
+            else if (WarAiLog.Summarizing)
+            {
+                // The compact log averages this per realm and reports it weekly.
+                WarAiLog.Digest.AddPosture(kingdom.Name.ToString(), _candidates.Count, kingdom.FactionsAtWarWith.Count,
+                    threatRatio, aggressiveSlots, _candidates.Count - aggressiveSlots);
+            }
 
             List<MobileParty> attackers = new List<MobileParty>();
 
@@ -282,13 +291,16 @@ namespace CoherentWarAI.Behaviors
                     appointedHeroes?.Add(party.LeaderHero);
                 }
 
-                WarAiLog.Write("Posture", string.Format(
-                    "  {0}: {1} (strength {2:F0}, valor {3}{4})",
-                    isMarshal ? "MARSHAL" : "attacks",
-                    WarAiLog.HeroRef(party.LeaderHero),
-                    party.Party.EstimatedStrength,
-                    party.LeaderHero.GetTraitLevel(DefaultTraits.Valor),
-                    party.LeaderHero.Clan == Clan.PlayerClan ? ", your clan" : string.Empty));
+                if (WarAiLog.Diagnostics)
+                {
+                    WarAiLog.Write("Posture", string.Format(
+                        "  {0}: {1} (strength {2:F0}, valor {3}{4})",
+                        isMarshal ? "MARSHAL" : "attacks",
+                        WarAiLog.HeroRef(party.LeaderHero),
+                        party.Party.EstimatedStrength,
+                        party.LeaderHero.GetTraitLevel(DefaultTraits.Valor),
+                        party.LeaderHero.Clan == Clan.PlayerClan ? ", your clan" : string.Empty));
+                }
             }
 
             if (settings.EnableChainOfCommand)

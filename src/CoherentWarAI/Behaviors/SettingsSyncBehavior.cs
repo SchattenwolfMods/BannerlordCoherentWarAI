@@ -46,7 +46,8 @@ namespace CoherentWarAI.Behaviors
                 + ", enemy focus: " + settings.EnableEnemyFocus
                 + ", holdability: " + settings.EnableHoldability
                 + ", chain of command: " + settings.EnableChainOfCommand
-                + ", naval orders: " + settings.EnableNavalOrders);
+                + ", naval orders: " + settings.EnableNavalOrders
+                + ", detailed log: " + settings.DetailedDecisionLog);
             WarAiLog.Flush();
         }
 
@@ -62,6 +63,7 @@ namespace CoherentWarAI.Behaviors
 
             // The log switches are read once at startup, so reflect changes here too.
             WarAiLog.VerboseScoring = CoherentWarAISettings.Current.VerboseScoreLogging;
+            WarAiLog.Diagnostics = CoherentWarAISettings.Current.DetailedDecisionLog;
         }
     }
 }

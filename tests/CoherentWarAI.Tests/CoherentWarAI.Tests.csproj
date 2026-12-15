@@ -53,6 +53,8 @@
     <Compile Include="..\..\src\CoherentWarAI\Logic\NavalPatrolDispatch.cs" Link="Logic\NavalPatrolDispatch.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\FocusDeferral.cs" Link="Logic\FocusDeferral.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\WriteContentionLedger.cs" Link="Logic\WriteContentionLedger.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\ChangeGate.cs" Link="Logic\ChangeGate.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\LogDigest.cs" Link="Logic\LogDigest.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Diagnostics\ErrorOnceGate.cs" Link="Diagnostics\ErrorOnceGate.cs" />
   </ItemGroup>
 

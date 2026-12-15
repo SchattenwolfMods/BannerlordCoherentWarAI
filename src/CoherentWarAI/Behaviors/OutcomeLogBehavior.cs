@@ -113,6 +113,9 @@ namespace CoherentWarAI.Behaviors
                     kingdom.FactionsAtWarWith.Count, kingdom.CurrentTotalStrength));
             }
 
+            // The compact log's weekly summary follows the map; in diagnostics mode this
+            // writes nothing, the detailed lines carry it all.
+            WarAiLog.WriteDigest();
             WarAiLog.Flush();
         }
     }

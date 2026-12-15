@@ -15,6 +15,18 @@ harness, then `CoherentWarAI.Scenarios/CoherentWarAI.Scenarios.csproj`, all with
 and `TestRig.Harness.dll` from that folder and copies its own DLL, PDB and `SubModule.xml` to
 `<stage folder>\CoherentWarAI.Scenarios\`.
 
+## Detailed log is forced on
+
+The rig's suites (`tools/Check-CommandLog.ps1`, `tools/Compare-Ac25a.ps1`) parse the detailed decision log (daily tables, every
+order), which the mod only writes with the MCM switch "Detailed decision log" on; by default it writes the compact log.
+`ScenariosSubModule` therefore sets `CoherentWarAIMcmSettings.Instance.DetailedDecisionLog = true` in memory (never saved to the
+MCM file) in `OnInitialState`, with a retry on the application tick until the MCM page exists. That is before the harness starts the
+campaign (it does so from its own application tick, after arming itself in the same initial-state pass), so it is also before
+CoherentWarAI's `InitializeGameStarter` copies the page into the settings the log reads. The `[Init]` lines then end in
+`detailed log: True`. For a one-off run that checks the compact default log, remove the single marked statement in
+`EnableDetailedLog()` (and the retry that calls it), rebuild, and do not feed that log to the check scripts: `Check-CommandLog.ps1`
+stops with exit 1 on a log whose `[Init]` line says `detailed log: False`.
+
 ## Scenarios
 
 | Id | Class | Checks |

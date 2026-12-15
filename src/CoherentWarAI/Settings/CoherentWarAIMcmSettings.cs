@@ -355,11 +355,18 @@ namespace CoherentWarAI.Settings
         // --- 9. Diagnostics ---------------------------------------------------
 
         [SettingPropertyBool("Write a decision log", Order = 0, RequireRestart = true,
-            HintText = "Records what the AI decided and why, in Documents/Mount and Blade II Bannerlord/CoherentWarAI. On by default: the weights above ship untuned, and tuning them without a trace is guesswork.")]
+            HintText = "Writes a compact log to Documents/Mount and Blade II Bannerlord/CoherentWarAI: outcomes, changes, weekly summaries and errors. On by default; switch it off for no file at all.")]
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 8)]
         public bool EnableLogging { get; set; } = true;
 
-        [SettingPropertyBool("Log every target score", Order = 1, RequireRestart = true,
+        // Migration: MCM stores values under the property name, so a saved settings file
+        // that lacks this new key falls back to off while all other saved values stay.
+        [SettingPropertyBool("Detailed decision log", Order = 1, RequireRestart = false,
+            HintText = "Writes every decision as its own line (daily tables, every order, every patrol step) instead of the compact log with weekly summaries. Large: several hundred KB per 30 game days. Only needed for tuning or for the test tools.")]
+        [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 8)]
+        public bool DetailedDecisionLog { get; set; } = false;
+
+        [SettingPropertyBool("Log every target score", Order = 2, RequireRestart = true,
             HintText = "Very noisy - target scoring runs hundreds of times per game hour. Only worth enabling to dissect one specific situation.")]
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 8)]
         public bool VerboseScoreLogging { get; set; } = false;
@@ -506,6 +513,7 @@ namespace CoherentWarAI.Settings
             target.ShowUnknownSettlementMarkers = ShowUnknownSettlementMarkers;
 
             target.EnableLogging = EnableLogging;
+            target.DetailedDecisionLog = DetailedDecisionLog;
             target.VerboseScoreLogging = VerboseScoreLogging;
 
             target.EnableChainOfCommand = EnableChainOfCommand;

@@ -345,7 +345,7 @@ namespace CoherentWarAI.Behaviors
                         StartStrength = party.Party.EstimatedStrength,
                     };
                     _active[party.StringId] = adopted;
-                    WarAiLog.Write("Patrol", "adopted " + party.StringId + " of " + home.Name);
+                    WarAiLog.WriteEvent("Patrol", "adopted " + party.StringId + " of " + home.Name);
                     EndPatrol(adopted, "Adopted", GuardPatrolDestination.Home);
                 }
             }
@@ -488,7 +488,7 @@ namespace CoherentWarAI.Behaviors
                 && !_bandWarned)
             {
                 _bandWarned = true;
-                WarAiLog.Write("Patrol", "PatrolBandLow " + settings.PatrolBandLow + " is above PatrolBandHigh "
+                WarAiLog.WriteEvent("Patrol", "PatrolBandLow " + settings.PatrolBandLow + " is above PatrolBandHigh "
                     + settings.PatrolBandHigh + ": using the defaults");
             }
             if (!forTest && !GuardPatrolPlanner.ShouldDispatch(true, hostile > 0, home.IsUnderSiege, threat, bandLow, bandHigh))
@@ -563,7 +563,11 @@ namespace CoherentWarAI.Behaviors
             {
                 // Fewer healthy regulars than the configured minimum: not worth a patrol.
                 MoveMembers(detached, garrison.MemberRoster, out _, out _);
-                WarAiLog.Write("Patrol", "dispatch aborted at " + home.Name + ": only " + taken + " healthy men, minimum " + minDetachment);
+                // Retried at every check while the garrison stays this small: say it when it changes.
+                if (WarAiLog.IsNews("Patrol.abort:" + home.StringId, taken + "/" + minDetachment))
+                {
+                    WarAiLog.WriteEvent("Patrol", "dispatch aborted at " + home.Name + ": only " + taken + " healthy men, minimum " + minDetachment);
+                }
                 return;
             }
 
@@ -585,7 +589,10 @@ namespace CoherentWarAI.Behaviors
             {
                 // Give the men back rather than losing them.
                 MoveMembers(detached, garrison.MemberRoster, out _, out _);
-                WarAiLog.Write("Patrol", "dispatch failed at " + home.Name + ": party creation returned null");
+                if (WarAiLog.IsNews("Patrol.fail:" + home.StringId, "null"))
+                {
+                    WarAiLog.WriteEvent("Patrol", "dispatch failed at " + home.Name + ": party creation returned null");
+                }
                 return;
             }
 
@@ -618,8 +625,18 @@ namespace CoherentWarAI.Behaviors
                 d.Arrived = home;
                 return;
             }
-            WarAiLog.Write("Patrol", "dispatched " + party.StringId + " from " + home.Name
-                + ": " + taken + " men, threat " + threat.ToString("0.00"));
+            // A dispatch that went through ends any earlier abort/failure notice for this fortress.
+            WarAiLog.Changes.Forget("Patrol.abort:" + home.StringId);
+            WarAiLog.Changes.Forget("Patrol.fail:" + home.StringId);
+            if (WarAiLog.Diagnostics)
+            {
+                WarAiLog.Write("Patrol", "dispatched " + party.StringId + " from " + home.Name
+                    + ": " + taken + " men, threat " + threat.ToString("0.00"));
+            }
+            else if (WarAiLog.Summarizing)
+            {
+                WarAiLog.Digest.AddPatrolDispatched();
+            }
         }
 
         /// <summary>
@@ -784,14 +801,25 @@ namespace CoherentWarAI.Behaviors
                 {
                     return;
                 }
-                WarAiLog.Write("Patrol", "dropping pursuit of " + party.TargetParty.StringId + " from " + d.Home.Name);
+                if (WarAiLog.Diagnostics)
+                {
+                    WarAiLog.Write("Patrol", "dropping pursuit of " + party.TargetParty.StringId + " from " + d.Home.Name);
+                }
             }
 
             MobileParty target = FindWeakestHostile(d, center, radius);
             if (target != null)
             {
                 party.SetMoveEngageParty(target, MobileParty.NavigationType.Default);
-                WarAiLog.Write("Patrol", "engaging " + target.StringId + " (" + target.Name + ") from " + d.Home.Name);
+                if (WarAiLog.Diagnostics)
+                {
+                    WarAiLog.Write("Patrol", "engaging " + target.StringId + " (" + target.Name + ") from " + d.Home.Name);
+                }
+                // The order is re-issued while the chase lasts: count each target once.
+                else if (WarAiLog.Summarizing && WarAiLog.IsNews("Patrol.engage:" + party.StringId, target.StringId))
+                {
+                    WarAiLog.Digest.AddPatrolEngagement();
+                }
             }
             else if (party.DefaultBehavior != AiBehavior.PatrolAroundPoint || party.TargetSettlement != center)
             {
@@ -869,11 +897,14 @@ namespace CoherentWarAI.Behaviors
                     if (!d.StayingOut)
                     {
                         d.StayingOut = true;
-                        WarAiLog.Write("Patrol", "ending " + d.Party.StringId + " (" + reason + "): no own fortress reachable, staying out");
+                        WarAiLog.WriteEvent("Patrol", "ending " + d.Party.StringId + " (" + reason + "): no own fortress reachable, staying out");
                     }
                     return false;
                 }
-                WarAiLog.Write("Patrol", "ending " + d.Party.StringId + " (" + reason + "): realm owns no fortress, disband pending");
+                if (WarAiLog.IsNews("Patrol.disband:" + d.Party.StringId, "pending"))
+                {
+                    WarAiLog.WriteEvent("Patrol", "ending " + d.Party.StringId + " (" + reason + "): realm owns no fortress, disband pending");
+                }
                 d.DisbandPending = true;
                 return true;
             }
@@ -881,7 +912,14 @@ namespace CoherentWarAI.Behaviors
             d.StayingOut = false;
             d.Destination = target;
             d.Arrived = null;
-            WarAiLog.Write("Patrol", "ending " + d.Party.StringId + " (" + reason + "), going to " + target.Name);
+            if (WarAiLog.Diagnostics)
+            {
+                WarAiLog.Write("Patrol", "ending " + d.Party.StringId + " (" + reason + "), going to " + target.Name);
+            }
+            else if (WarAiLog.Summarizing)
+            {
+                WarAiLog.Digest.AddPatrolEnded(reason);
+            }
             if (d.Party.CurrentSettlement != target)
             {
                 d.Party.SetMoveGoToSettlement(target, MobileParty.NavigationType.Default, false);
@@ -906,7 +944,7 @@ namespace CoherentWarAI.Behaviors
                 // Never destroy a party in a battle; DisbandPending stays set, retried next hour.
                 return false;
             }
-            WarAiLog.Write("Patrol", "disbanded " + d.Party.StringId + " (realm owns no fortress)");
+            WarAiLog.WriteEvent("Patrol", "disbanded " + d.Party.StringId + " (realm owns no fortress)");
             _active.Remove(d.Party.StringId);
             DestroyPartyAction.Apply(null, d.Party);
             return true;
@@ -937,7 +975,7 @@ namespace CoherentWarAI.Behaviors
                         if (!d.StayingOut)
                         {
                             d.StayingOut = true;
-                            WarAiLog.Write("Patrol", d.Party.StringId + ": destination lost, no own fortress reachable, staying out");
+                            WarAiLog.WriteEvent("Patrol", d.Party.StringId + ": destination lost, no own fortress reachable, staying out");
                         }
                         Settlement center = PatrolCenter(d);
                         if (center != null && d.Party.MapEvent == null)
@@ -1098,9 +1136,13 @@ namespace CoherentWarAI.Behaviors
             if (garrison == null)
             {
                 // Keep the men alive and try again next hour rather than destroying them.
-                WarAiLog.Write("Patrol", "merge into " + fortress.Name + " postponed: no garrison party");
+                if (WarAiLog.IsNews("Patrol.postponed:" + fortress.StringId, "no garrison"))
+                {
+                    WarAiLog.WriteEvent("Patrol", "merge into " + fortress.Name + " postponed: no garrison party");
+                }
                 return;
             }
+            WarAiLog.Changes.Forget("Patrol.postponed:" + fortress.StringId);
 
             MobileParty party = d.Party;
             if (party.MapEvent != null || garrison.MapEvent != null)
@@ -1162,21 +1204,34 @@ namespace CoherentWarAI.Behaviors
                 {
                     WarAiLog.ErrorOnce("Patrol.MergeIncomplete", new InvalidOperationException(
                         "merge into " + fortress.StringId + " cannot empty the rosters after " + MaxMergeAttempts + " attempts"));
-                    WarAiLog.Write("Patrol", "merge into " + fortress.Name + " given up: " + record.PatrolMembersLeft
+                    WarAiLog.WriteEvent("Patrol", "merge into " + fortress.Name + " given up: " + record.PatrolMembersLeft
                         + " men, " + record.PatrolPrisonersLeft + " prisoners left, party removed");
                     _active.Remove(party.StringId);
                     DestroyPartyAction.Apply(null, party);
                     return;
                 }
-                WarAiLog.Write("Patrol", "merge into " + fortress.Name + " incomplete: " + record.PatrolMembersLeft
-                    + " men, " + record.PatrolPrisonersLeft + " prisoners left, party kept");
+                // Retried hourly for the same party: say it when what is left changes.
+                if (WarAiLog.IsNews("Patrol.incomplete:" + party.StringId,
+                    record.PatrolMembersLeft + "/" + record.PatrolPrisonersLeft))
+                {
+                    WarAiLog.WriteEvent("Patrol", "merge into " + fortress.Name + " incomplete: " + record.PatrolMembersLeft
+                        + " men, " + record.PatrolPrisonersLeft + " prisoners left, party kept");
+                }
                 return;
             }
 
             _active.Remove(party.StringId);
             DestroyPartyAction.Apply(null, party);
-            WarAiLog.Write("Patrol", "merged into " + fortress.Name + ": " + men + " men back, "
-                + record.PrisonersMoved + " prisoners");
+            WarAiLog.Changes.Forget("Patrol.incomplete:" + party.StringId);
+            if (WarAiLog.Diagnostics)
+            {
+                WarAiLog.Write("Patrol", "merged into " + fortress.Name + ": " + men + " men back, "
+                    + record.PrisonersMoved + " prisoners");
+            }
+            else if (WarAiLog.Summarizing)
+            {
+                WarAiLog.Digest.AddPatrolMerged(men);
+            }
         }
 
         /// <summary>Moves every member (with wounded and XP) from one roster to the other.</summary>

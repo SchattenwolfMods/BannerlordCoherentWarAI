@@ -140,6 +140,8 @@
     <Compile Include="Logic\StrategicPriority.cs" />
     <Compile Include="Logic\FocusDeferral.cs" />
     <Compile Include="Logic\WriteContentionLedger.cs" />
+    <Compile Include="Logic\ChangeGate.cs" />
+    <Compile Include="Logic\LogDigest.cs" />
     <Compile Include="Models\CoherentArmyManagementModel.cs" />
     <Compile Include="Diagnostics\ErrorOnceGate.cs" />
     <Compile Include="Diagnostics\WarAiLog.cs" />

@@ -54,6 +54,11 @@
       <HintPath>$(BannerlordModulesPath)\TestRig.Harness\bin\Win64_Shipping_Client\TestRig.Harness.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <!-- MCM v5: CoherentWarAIMcmSettings derives from it; ScenariosSubModule switches the detailed log on through it. Same reference as the mod. -->
+    <Reference Include="MCMv5">
+      <HintPath>$(McmBinPath)\MCMv5.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="TaleWorlds.CampaignSystem">
       <HintPath>$(BannerlordBinPath)\TaleWorlds.CampaignSystem.dll</HintPath>
       <Private>False</Private>
