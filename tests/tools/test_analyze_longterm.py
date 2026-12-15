@@ -46,6 +46,7 @@ class FlipTests(unittest.TestCase):
         lines = town_map() + [
             L("owner", day=5, fief="T1", **{"from": "b", "to": "a"}, detail="BySiege", class0="frontier", class_loser="frontier", owner_dist=50, owner_act="army"),
             L("owner", day=5.5, fief="T1", **{"from": "a", "to": "a"}, detail="ByKingDecision", class0="frontier", class_loser="frontier", owner_dist=0, owner_act="inside"),
+            L("owner", day=6, fief="T1", **{"from": "clan_x", "to": "a"}, detail="ByLeaveFaction", class0="frontier", class_loser="frontier", owner_dist=0, owner_act="inside"),
             L("owner", day=20, fief="T1", **{"from": "a", "to": "b"}, detail="BySiege", class0="frontier", class_loser="frontier", owner_dist=10, owner_act="inside"),
             L("owner", day=100, fief="T1", **{"from": "b", "to": "a"}, detail="BySiege", class0="frontier", class_loser="core", owner_dist=500, owner_act="army"),
             L("total", day=120),
@@ -93,6 +94,44 @@ class PairTests(unittest.TestCase):
             self.army(10, "h1@3", "besieging", "T1"), self.army(10, "h2@4", "besieging", "C2"), L("total", day=21),
         ]
         self.assertEqual(len(AL.Run("x", lines).build().pairs), 0)
+
+
+class FilterTests(unittest.TestCase):
+    def test_battles_against_bandits_are_left_out(self):
+        lines = town_map() + [
+            L("battle", day=3, att="a", att_men=100, att_lords=1, **{"def": "-"}, def_men=50, fief="T1", gate="0.50", ftype="town", fclass="frontier"),
+            L("battle", day=4, att="a", att_men=300, att_lords=2, **{"def": "b"}, def_men=200, fief="T1", gate="0.50", ftype="town", fclass="frontier"),
+            L("total", day=21),
+        ]
+        self.assertEqual(AL.m_h3_gate_mean(AL.Run("x", lines).build().view()), 500.0)
+
+    def test_log_of_the_other_side_is_refused(self):
+        run = AL.Run("x", [L("start", variant="off", forts=2)])
+        self.assertIsNone(AL.check_variant(run, "off"))
+        self.assertIn("variant off", AL.check_variant(run, "on"))
+
+    def test_owner_inside_is_not_counted_as_a_missing_reaction(self):
+        def episode(no, act, react):
+            out = [L("threat-start", day=no, ep=no, fief="T1", kingdom="b", owner_act=act, lords=5)]
+            if react:
+                out.append(L("threat-lord", ep=no, fief="T1", hero="h", clan="c", owner=1, owner_clan=1, men=50, react_h=3, entered=1, enter_h=5, phase="before"))
+            return out + [L("threat-end", day=no + 1, ep=no, fief="T1", siege=1, siege_h=20, pre_lords=1 if react else 0, pre_men=0, def_siege=100, outcome="lifted")]
+
+        lines = town_map() + episode(1, "inside", False) + episode(3, "wandering", True) + episode(5, "army", False) + [L("total", day=21)]
+        v = AL.Run("x", lines).build().view()
+        self.assertEqual(AL.m_h6_owner_react(v), 0.5)
+        self.assertAlmostEqual(AL.m_h6_owner_inside(v), 1 / 3)
+
+    def test_few_events_carry_no_verdict(self):
+        def log(first):
+            return AL.Run("x", town_map() + [
+                L("battle", day=3, att="a", att_men=first, att_lords=1, **{"def": "b"}, def_men=50, fief="T1", gate="0.50", ftype="town", fclass="frontier"),
+                L("total", day=21)])
+
+        result = AL.analyze([log(900), log(901), log(902)], [log(100), log(101), log(102)])
+        row = [r for h in result["hypotheses"] for r in h["rows"] if r["id"] == "h3.gate_mean"][0]
+        self.assertEqual(row["verdict"], "not distinguishable")
+        self.assertIn("**not distinguishable**", AL.render(result))
 
 
 class LengthTests(unittest.TestCase):
