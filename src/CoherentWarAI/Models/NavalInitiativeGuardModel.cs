@@ -67,7 +67,7 @@ namespace CoherentWarAI.Models
             _reported = caught;
             if (WarAiLog.Enabled)
             {
-                WarAiLog.Write("Guard", message);
+                WarAiLog.WriteEvent("Guard", message);
             }
             else
             {
