@@ -94,6 +94,10 @@ make-peace decisions) is intentionally out of scope - this mod coexists with the
   collides - read from its code, not yet tested in game).
 - Naval / War Sails target selection and navigation are left to vanilla and
   preserved; the mod only adds patrol orders.
+- War Sails 1.3.7 can end the game when a lord at sea goes after pirates in a spot
+  for which the game knows no closest port. The mod prevents that one crash (the
+  lord leaves those pirates alone) and logs how often per day; switch it off under
+  "Diagnostics" in the settings. Other errors are not hidden.
 - Add/remove safe, with one exception: while a guard patrol is out, its party
   lives in your save. Before removing the mod, switch guard patrols off (or press
   "Recall all guard patrols") and wait one in-game day. Everything else the mod

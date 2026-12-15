@@ -70,6 +70,10 @@ namespace CoherentWarAI
                 campaignStarter.AddModel(new CoherentDailyTroopXpBonusModel());
                 campaignStarter.AddModel(new CoherentPartyWageModel());
                 campaignStarter.AddModel(new CoherentArmyManagementModel());
+                if (NavalInitiativeGuardModel.IsNeeded(campaignStarter.Models))
+                {
+                    campaignStarter.AddModel(new NavalInitiativeGuardModel());
+                }
 
                 // Registered in reverse of the order they must run in: the engine
                 // prepends event listeners, so the last one registered fires first.
