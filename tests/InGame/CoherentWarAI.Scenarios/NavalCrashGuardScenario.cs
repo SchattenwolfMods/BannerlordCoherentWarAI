@@ -28,7 +28,12 @@ namespace CoherentWarAI.Scenarios
     {
         private const float GridStep = 4f;
         // Inside the range in which a lord attacks at once (5 x 1.5), outside the one in which the battle starts (1.5).
-        private const float PirateOffset = 6f;
+        private static readonly Vec2[] LordOffsets =
+        {
+            new Vec2(6f, 0f), new Vec2(-6f, 0f), new Vec2(0f, 6f), new Vec2(0f, -6f),
+            new Vec2(4f, 0f), new Vec2(-4f, 0f), new Vec2(0f, 4f), new Vec2(0f, -4f)
+        };
+        private const int SpotsToTry = 60;
         private const int LiveDays = 2;
         private const string LogTag = "[Guard] ";
 
@@ -99,7 +104,7 @@ namespace CoherentWarAI.Scenarios
                 yield break;
             }
             ctx.Log("naval crash guard: lord " + lord.StringId + ", pirates " + pirates.StringId + " on face "
-                + pirates.Position.Face.FaceIndex + " at " + pirates.Position);
+                + pirates.Position.Face.FaceIndex + " at " + pirates.Position + ", " + lord.Position.Distance(pirates.Position) + " apart");
 
             int before = NavalInitiativeGuardModel.Caught;
             Exception guarded = Ask(model, lord, out AiBehavior behavior, out MobileParty target, out float score);
@@ -218,20 +223,23 @@ namespace CoherentWarAI.Scenarios
         private static Exception StageAndAsk(MobilePartyAIModel model, MobileParty lord, MobileParty pirates,
             List<CampaignVec2> spots)
         {
-            foreach (CampaignVec2 spot in spots.OrderBy(s => PartiesAround(s, lord, pirates)).Take(5))
+            foreach (CampaignVec2 spot in spots.OrderBy(s => PartiesAround(s, lord, pirates)).Take(SpotsToTry))
             {
-                CampaignVec2 lordSpot = spot + new Vec2(PirateOffset, 0f);
-                if (!IsOpenSea(lordSpot))
-                {
-                    continue;
-                }
                 pirates.SetSailAtPosition(spot);
-                lord.SetSailAtPosition(lordSpot);
-                lord.SetMoveEngageParty(pirates, MobileParty.NavigationType.Naval);
-                Exception thrown = Ask(model, lord, out _, out _, out _);
-                if (thrown != null)
+                foreach (Vec2 offset in LordOffsets)
                 {
-                    return thrown;
+                    CampaignVec2 lordSpot = spot + offset;
+                    if (!IsOpenSea(lordSpot))
+                    {
+                        continue;
+                    }
+                    lord.SetSailAtPosition(lordSpot);
+                    lord.SetMoveEngageParty(pirates, MobileParty.NavigationType.Naval);
+                    Exception thrown = Ask(model, lord, out _, out _, out _);
+                    if (thrown != null)
+                    {
+                        return thrown;
+                    }
                 }
             }
             return null;
