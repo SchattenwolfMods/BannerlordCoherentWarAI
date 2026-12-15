@@ -159,6 +159,15 @@ objectives. State is derived, never persisted - the mod is add/remove safe.
   the mod issues is a patrol (`NavalPatrolPlanner` / `NavalPatrolDispatch`), which
   still ranks ports by vanilla `NearbyNavalThreatIntensity` minus
   `NearbyNavalAllyIntensity`.
+- `NavalInitiativeGuardModel` wraps the DLC's `NavalDLCMobilePartyAIModel` and is
+  registered only when that model is. The DLC reads the faction of the port closest
+  to a pirate target without a null check; `GetClosestEntranceToFace` returns no
+  port for some sea faces, and the NullReferenceException ends the game. The guard
+  catches it only when all of that holds (lord at sea, bandit target to engage, no
+  closest port for its face) and returns what the DLC returns for pirates in foreign
+  waters: no initiative target. The check is an exception filter, so anything else
+  passes through untouched. Party AI ticks on a background thread; the guard only
+  counts there, and the daily `[Guard]` log line is written on the main thread.
 - The Workshop mod `Bannerlord.Diplomacy` registers no military game models (it
   Harmony-patches `DiplomacyModel`, clan politics, kingdom decisions and
   make-peace), so there is no model collision. Based on its decompiled code, not

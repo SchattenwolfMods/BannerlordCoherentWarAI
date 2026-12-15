@@ -140,6 +140,9 @@ namespace CoherentWarAI.Settings
         /// <summary>Naval orders specifically; off means no NavalPatrol directives are generated.</summary>
         public bool EnableNavalOrders = true;
 
+        /// <summary>Catches the one known crash of the War Sails party AI; see NavalInitiativeGuardModel.</summary>
+        public bool EnableNavalCrashGuard = true;
+
         /// <summary>How much Leadership/Tactics competence weighs into who becomes a domain holder.</summary>
         public float MarshalCommandWeight = MarshalPlanner.DefaultCommandWeight;
 

@@ -114,6 +114,7 @@
     <Compile Include="GarrisonTelemetryScenario.cs" />
     <Compile Include="GuardPatrolScenario.cs" />
     <Compile Include="HealthScenario.cs" />
+    <Compile Include="NavalCrashGuardScenario.cs" />
     <Compile Include="ScenarioWaits.cs" />
     <Compile Include="WarSituationScenario.cs" />
     <Compile Include="ScenariosSubModule.cs" />
