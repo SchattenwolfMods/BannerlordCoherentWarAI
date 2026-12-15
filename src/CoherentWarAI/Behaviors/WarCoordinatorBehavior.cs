@@ -164,6 +164,7 @@ namespace CoherentWarAI.Behaviors
             {
                 primaryEnemies.Remove(kingdom);
                 _focusDeferral.Update(kingdom, deferred: false);
+                WarAiLog.Changes.Forget(FocusKey(kingdom));
                 return;
             }
 
@@ -176,9 +177,10 @@ namespace CoherentWarAI.Behaviors
             if (!FocusDeferral.HasMeasurableEnemy(strengths))
             {
                 primaryEnemies.Remove(kingdom);
+                WarAiLog.Changes.Forget(FocusKey(kingdom));
                 if (_focusDeferral.Update(kingdom, deferred: true))
                 {
-                    WarAiLog.Write("Focus", string.Format(
+                    WarAiLog.WriteDetail("Focus", string.Format(
                         "{0} defers its focus: none of its {1} enemies has measurable strength (rechecked hourly)",
                         kingdom.Name, strengths.Count));
                 }
@@ -205,10 +207,20 @@ namespace CoherentWarAI.Behaviors
             if (best != null)
             {
                 primaryEnemies[kingdom] = best;
-                WarAiLog.Write("Focus", string.Format(
-                    "{0} concentrates on {1} (strength {2:F0}, {3} shared borders) out of {4} wars",
-                    kingdom.Name, best.Name, bestStrength, bestContact, enemies.Count));
+                // The compact log says it only when the chosen enemy changes; the
+                // detailed log keeps the daily line the test tools parse.
+                if (WarAiLog.IsNews(FocusKey(kingdom), best.StringId))
+                {
+                    WarAiLog.Write("Focus", string.Format(
+                        "{0} concentrates on {1} (strength {2:F0}, {3} shared borders) out of {4} wars",
+                        kingdom.Name, best.Name, bestStrength, bestContact, enemies.Count));
+                }
             }
+        }
+
+        private static string FocusKey(Kingdom kingdom)
+        {
+            return "Focus:" + kingdom.StringId;
         }
 
         /// <summary>Fortifications of ours that directly adjoin theirs.</summary>

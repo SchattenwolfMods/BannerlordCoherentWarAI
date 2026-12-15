@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Logic;
 using CoherentWarAI.Settings;
@@ -156,6 +157,12 @@ namespace CoherentWarAI.Behaviors
             List<KeyValuePair<Settlement, float>> ranked = new List<KeyValuePair<Settlement, float>>(scores);
             ranked.Sort((a, b) => b.Value.CompareTo(a.Value));
 
+            if (!WarAiLog.Diagnostics)
+            {
+                LogTopGatewaysCompact(ranked);
+                return;
+            }
+
             WarAiLog.Section(WarAiLog.GameDate() + " - gateways into each realm");
             WarAiLog.Write("Gateway", "settlement                gate  garrison  faction");
 
@@ -175,6 +182,30 @@ namespace CoherentWarAI.Behaviors
             // The player's own holdings matter more to them than the global top 15.
             LogPlayerHoldings(scores);
             WarAiLog.Flush();
+        }
+
+        private const int CompactGatewayCount = 5;
+
+        /// <summary>
+        /// The compact log's one line: the strongest few gateways, written when the list
+        /// (names and values) differs from the one last written - so once at session
+        /// launch, then only when the map changes it.
+        /// </summary>
+        private static void LogTopGatewaysCompact(List<KeyValuePair<Settlement, float>> ranked)
+        {
+            int shown = ranked.Count < CompactGatewayCount ? ranked.Count : CompactGatewayCount;
+            List<string> entries = new List<string>(shown);
+            for (int i = 0; i < shown; i++)
+            {
+                entries.Add(ranked[i].Key.Name + " " + ranked[i].Value.ToString("0.00", CultureInfo.InvariantCulture));
+            }
+            string top = string.Join(", ", entries.ToArray());
+
+            if (WarAiLog.Changes.Changed("Gateway:top", top))
+            {
+                WarAiLog.WriteEvent("Gateway", "top gateways: " + top);
+                WarAiLog.Flush();
+            }
         }
 
         /// <summary>

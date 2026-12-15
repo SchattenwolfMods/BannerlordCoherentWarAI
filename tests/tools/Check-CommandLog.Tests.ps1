@@ -133,6 +133,35 @@ Describe 'Check-CommandLog -ResultPath' {
         (Get-Row $json 'AC10').verdict | Should Be 'PASS'
     }
 
+    It 'stops with one message and exit 1 on a compact log (init line says detailed log: False)' {
+        $compact = New-FeatureOffLog 'compact.log' @(
+            '[Init] CoherentWarAI active. Target de-greed: True, marshal doctrine: True, chain of command: True, detailed log: False'
+            '[Init] Settings in effect. Target de-greed: True, marshal doctrine: True, chain of command: True, naval orders: True, detailed log: False'
+            $foChain
+            '2084 compact lines have no daily tables'
+        )
+        $json = Join-Path $dir 'compact.json'
+        $out = @(& powershell -NoProfile -File $script:checker -LogPath $compact -Mode WarSails -MinDays 3 -ResultPath $json)
+        $LASTEXITCODE | Should Be 1
+        $out.Count | Should Be 1
+        $out[0] | Should Match 'compact log'
+        $out[0] | Should Match 'detailed log: False'
+        Test-Path -LiteralPath $json | Should Be $false
+    }
+
+    It 'judges a log whose init lines end in detailed log: True like any other' {
+        $detailed = New-FeatureOffLog 'detailed.log' @(
+            '[Init] CoherentWarAI active. Target de-greed: True, marshal doctrine: False, chain of command: True, detailed log: True'
+            '[Init] Settings in effect. Target de-greed: True, marshal doctrine: False, chain of command: True, naval orders: True, detailed log: True'
+            $foChain, '=== Year 1084, Summer 1 - war posture ==='
+            '[Command] Vlandia delegates Naval to Aldric'
+            '[Command] Aldric orders Dorn to patrol (10, 20) near Ostican'
+        )
+        $json = Join-Path $dir 'detailed.json'
+        Invoke-Checker $detailed 'FeatureOff' $json | Should Be 0
+        (Get-Row $json 'AC10').verdict | Should Be 'PASS'
+    }
+
     It 'applies AC1, AC9, AC20 (Defense only) and AC21 to FeatureOff because chain and War Sails are on' {
         $lines = @($foInit, $foChain)
         foreach ($d in 1..5) {
@@ -280,7 +309,7 @@ Describe 'Check-CommandLog -ResultPath' {
     It 'still exits 0 and writes no file when -ResultPath is omitted' {
         $null = & powershell -NoProfile -File $script:checker -LogPath $log -Mode WarSails -MinDays 3
         $LASTEXITCODE | Should Be 0
-        @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | Where-Object { $_.Name -notmatch '^(ws|ws-ac25a|ws-ids|fo|fo-[a-z0-9-]+|co-[a-z0-9-]+)\.json$' }).Count | Should Be 0
+        @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | Where-Object { $_.Name -notmatch '^(ws|ws-ac25a|ws-ids|fo|fo-[a-z0-9-]+|co-[a-z0-9-]+|detailed)\.json$' }).Count | Should Be 0
     }
 
     It 'exits 1 without writing JSON when the log is missing' {

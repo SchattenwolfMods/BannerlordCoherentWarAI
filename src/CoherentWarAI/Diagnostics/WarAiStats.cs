@@ -141,13 +141,15 @@ namespace CoherentWarAI.Diagnostics
 
             if (contentions > 0)
             {
-                WarAiLog.Write("Contention", string.Format(
+                WarAiLog.WriteEvent("Contention", string.Format(
                     "{0} part{1} written by more than one subsystem today: {2}",
                     contentions, contentions == 1 ? "y" : "ies", string.Join(", ", named.ToArray())));
             }
             else
             {
-                WarAiLog.Write("Contention", string.Format(
+                // The checks of the detailed log need the explicit zero; the compact log
+                // only reports contention when there is some.
+                WarAiLog.WriteDetail("Contention", string.Format(
                     "0 parties written by more than one subsystem today (tracked {0} part{1})",
                     trackedParties, trackedParties == 1 ? "y" : "ies"));
             }
@@ -373,6 +375,16 @@ namespace CoherentWarAI.Diagnostics
 
             if (_scored == 0)
             {
+                Reset();
+                return;
+            }
+
+            if (!WarAiLog.Diagnostics)
+            {
+                // The compact log keeps the day's tally for the weekly summary; the
+                // counters are reset below in either mode.
+                WarAiLog.Digest.AddEffectDay(_scored, _floorHit, _overkillDamped, _knowledgeDamped,
+                    _pursuitHeld, _hysteresisHeld, _defenceCorrected);
                 Reset();
                 return;
             }

@@ -87,6 +87,23 @@ if (-not (Test-Path -LiteralPath $LogPath)) {
 $rawLines = @(Get-Content -LiteralPath $LogPath)
 
 # ---------------------------------------------------------------------------
+# A compact log (the default, "Detailed decision log" switched off in MCM) has no
+# daily tables or per-order lines, so every check below would FAIL misleadingly.
+# The last [Init] line says which kind this is. Logs from before the switch have
+# no such text and are judged as before.
+# ---------------------------------------------------------------------------
+$logKindLine = $null
+foreach ($line in $rawLines) {
+    if ($line -match '^\[Init\] (CoherentWarAI active|Settings in effect)\.') {
+        $logKindLine = $line
+    }
+}
+if (($null -ne $logKindLine) -and ($logKindLine -match 'detailed log: False\b')) {
+    Write-Host "This is a compact log (the [Init] line says 'detailed log: False'), which this check cannot judge. Switch on 'Detailed decision log' under Diagnostics in the mod settings (or run on the test rig) and play again."
+    exit 1
+}
+
+# ---------------------------------------------------------------------------
 # Parse the log into in-game days. Several "=== ... ===" sections can share
 # one day (gateways / war posture / chain of command); group by the
 # "Year X, Season D" text, in first-seen order.

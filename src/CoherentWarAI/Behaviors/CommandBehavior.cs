@@ -393,7 +393,7 @@ namespace CoherentWarAI.Behaviors
             // is skipped for it, or BanditHuntBehavior keeps yielding to a directive
             // nobody is dispatching any more.
             SweepExpiredOrders(nowHours);
-            WarAiLog.Section(WarAiLog.GameDate() + " - chain of command");
+            WarAiLog.SectionDetail(WarAiLog.GameDate() + " - chain of command");
 
             foreach (Kingdom kingdom in Kingdom.All)
             {
@@ -596,7 +596,7 @@ namespace CoherentWarAI.Behaviors
 
             if (previousHolderId != holder.StringId)
             {
-                WarAiLog.Write("Command", string.Format("{0} delegates {1} to {2}", kingdom.Name, domain, WarAiLog.HeroRef(holder)));
+                WarAiLog.WriteEvent("Command", string.Format("{0} delegates {1} to {2}", kingdom.Name, domain, WarAiLog.HeroRef(holder)));
             }
             return updated;
         }
@@ -747,9 +747,16 @@ namespace CoherentWarAI.Behaviors
                 if (!_orders.TryGetValue(key, out Order previous) || order.Supersedes(previous))
                 {
                     _orders[key] = order;
-                    WarAiLog.Write("Command", string.Format(
-                        "{0} orders {1} to patrol ({2:F0}, {3:F0}) near {4}",
-                        WarAiLog.HeroRef(holder), WarAiLog.HeroRef(lord), dispatchPosition.x, dispatchPosition.y, anchorSettlement.Name));
+                    if (WarAiLog.Diagnostics)
+                    {
+                        WarAiLog.Write("Command", string.Format(
+                            "{0} orders {1} to patrol ({2:F0}, {3:F0}) near {4}",
+                            WarAiLog.HeroRef(holder), WarAiLog.HeroRef(lord), dispatchPosition.x, dispatchPosition.y, anchorSettlement.Name));
+                    }
+                    else if (WarAiLog.Summarizing)
+                    {
+                        WarAiLog.Digest.AddNavalOrder(lord.StringId);
+                    }
                 }
             }
         }
@@ -875,9 +882,16 @@ namespace CoherentWarAI.Behaviors
                     if (NavalPatrolDispatch.IsDrop(verdict))
                     {
                         // Logged once per order: removal guarantees it is not seen again.
-                        WarAiLog.Write("Command", string.Format(
-                            "{0} drops naval patrol at {1}: {2}",
-                            lord.Name, anchor != null ? anchor.Name.ToString() : order.TargetSettlementId, verdict));
+                        if (WarAiLog.Diagnostics)
+                        {
+                            WarAiLog.Write("Command", string.Format(
+                                "{0} drops naval patrol at {1}: {2}",
+                                lord.Name, anchor != null ? anchor.Name.ToString() : order.TargetSettlementId, verdict));
+                        }
+                        else if (WarAiLog.Summarizing)
+                        {
+                            WarAiLog.Digest.AddNavalDrop(verdict.ToString());
+                        }
                         if (toRemove == null)
                         {
                             toRemove = new List<DomainKey<Hero>>();

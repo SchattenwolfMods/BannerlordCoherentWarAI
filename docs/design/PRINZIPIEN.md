@@ -57,7 +57,8 @@ The UI looks as if TaleWorlds built it: same frames, fonts, colours, sprites.
 
 - Don't: plain colour boxes (`BlankWhiteSquare_9` with `Color="#..."`) as window or panel backgrounds, `Brush.GlobalColor`
   or `Brush.FontSize` overrides to restyle a vanilla brush, own fonts, own textures.
-  Counter-example: `CompanionManagementSuite/GUI/Prefabs/CompanionSuiteRoster.xml`.
+  Reference (fixed in CompanionManagementSuite `4c5d82e`): `CompanionManagementSuite/GUI/Prefabs/CompanionSuiteRoster.xml`
+  uses only native popup frame, canvas and button assets.
 - Checkable: prefab XML of the mod has no `Color="#`, `Brush.GlobalColor` or `Brush.FontSize` outside the status
   colours of principle 6 (grep, allowlist with a reason in the repo). On the screenshot, frame, title font and
   buttons are indistinguishable in style from a vanilla screen.

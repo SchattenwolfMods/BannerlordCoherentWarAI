@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using CoherentWarAI.Logic;
 
 namespace CoherentWarAI.Diagnostics
 {
@@ -20,6 +21,8 @@ namespace CoherentWarAI.Diagnostics
 
         private static readonly List<string> Buffer = new List<string>();
         private static readonly ErrorOnceGate ReportedErrors = new ErrorOnceGate();
+        private static readonly ChangeGate ChangeGates = new ChangeGate();
+        private static readonly LogDigest WeekDigest = new LogDigest();
         private static string _path;
         private static bool _failed;
 
@@ -32,6 +35,38 @@ namespace CoherentWarAI.Diagnostics
         /// interesting entries.
         /// </summary>
         public static bool VerboseScoring { get; set; }
+
+        /// <summary>
+        /// Diagnostics mode: every decision as its own line and daily section heading, the
+        /// format tools/Check-CommandLog.ps1 and tools/Compare-Ac25a.ps1 parse. Off by
+        /// default, which gives the compact log: outcomes, changes, weekly summaries and
+        /// errors. May flip mid-campaign, in both directions.
+        /// </summary>
+        public static bool Diagnostics { get; set; }
+
+        /// <summary>
+        /// Remembers the last value per key so a repeating fact is logged only when it
+        /// changes. Cleared by <see cref="Start"/>. Use keys prefixed with the category.
+        /// </summary>
+        public static ChangeGate Changes => ChangeGates;
+
+        /// <summary>
+        /// What the compact log summarises weekly. Collect into it only when
+        /// <see cref="Summarizing"/>, then <see cref="WriteDigest"/> writes it out.
+        /// </summary>
+        public static LogDigest Digest => WeekDigest;
+
+        /// <summary>True in compact mode with logging on: the only time the digest collects.</summary>
+        public static bool Summarizing => Enabled && !Diagnostics;
+
+        /// <summary>
+        /// Whether a line that can repeat is worth writing: in the compact log only when its
+        /// value changed since it was last written, in diagnostics mode always.
+        /// </summary>
+        public static bool IsNews(string key, string value)
+        {
+            return Diagnostics || ChangeGates.Changed(key, value);
+        }
 
         /// <summary>Full path of the log file, once known.</summary>
         public static string FilePath => _path;
@@ -59,6 +94,10 @@ namespace CoherentWarAI.Diagnostics
         /// <summary>Starts a fresh log for this session.</summary>
         public static void Start()
         {
+            // A previous campaign in this process must not leak its state into this log.
+            ChangeGates.Clear();
+            WeekDigest.Clear();
+
             if (!Enabled)
             {
                 return;
@@ -119,6 +158,62 @@ namespace CoherentWarAI.Diagnostics
             }
         }
 
+        /// <summary>A line only the detailed (diagnostics) log carries.</summary>
+        public static void WriteDetail(string category, string message)
+        {
+            if (Diagnostics)
+            {
+                Write(category, message);
+            }
+        }
+
+        /// <summary>
+        /// A line both logs carry, but about something that happens at any time of day. The
+        /// compact log has no daily headings to date it, so it gets the date as a prefix;
+        /// the detailed log is unchanged.
+        /// </summary>
+        public static void WriteEvent(string category, string message)
+        {
+            if (!Enabled || _failed || _path == null)
+            {
+                return;
+            }
+            Write(category, Diagnostics ? message : GameDate() + ": " + message);
+        }
+
+        /// <summary>
+        /// Writes the weekly summary collected in <see cref="Digest"/> under a
+        /// "week in review" heading and clears it. Nothing is written in diagnostics mode
+        /// (the detailed lines carry it all) or when nothing was collected.
+        /// </summary>
+        public static void WriteDigest()
+        {
+            if (Diagnostics || !Enabled || WeekDigest.IsEmpty)
+            {
+                // Entries left over from before a switch to diagnostics are stale by now.
+                WeekDigest.Clear();
+                return;
+            }
+
+            string date;
+            try
+            {
+                date = GameDate();
+            }
+            catch (Exception)
+            {
+                // At the end of a session the campaign may already be gone.
+                date = "end of session";
+            }
+
+            Section(date + " - week in review");
+            foreach (string line in WeekDigest.Lines())
+            {
+                Write("Week", line);
+            }
+            WeekDigest.Clear();
+        }
+
         /// <summary>
         /// Records a caught exception as one <c>[Error]</c> line, once per cause and
         /// session (see <see cref="ErrorOnceGate"/>), and writes it out at once so it
@@ -157,6 +252,15 @@ namespace CoherentWarAI.Diagnostics
             }
             Buffer.Add(string.Empty);
             Buffer.Add("=== " + heading + " ===");
+        }
+
+        /// <summary>A heading only the detailed (diagnostics) log carries.</summary>
+        public static void SectionDetail(string heading)
+        {
+            if (Diagnostics)
+            {
+                Section(heading);
+            }
         }
 
         /// <summary>Pushes buffered lines to disk.</summary>

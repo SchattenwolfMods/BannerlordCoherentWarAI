@@ -30,8 +30,16 @@ namespace CoherentWarAI.Models
 
                 // Vanilla asks once per fortification per day, so this is one line a day per fief.
                 Settlement settlement = town.Settlement;
-                WarAiLog.Write("Drill", settlement.Name + " (" + settlement.MapFaction?.Name + ") +" + drill
-                    + " XP, gateway " + gateway.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                if (WarAiLog.Diagnostics)
+                {
+                    WarAiLog.Write("Drill", settlement.Name + " (" + settlement.MapFaction?.Name + ") +" + drill
+                        + " XP, gateway " + gateway.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                }
+                else if (WarAiLog.Summarizing)
+                {
+                    // The compact log counts the grants and reports them weekly.
+                    WarAiLog.Digest.AddDrill(settlement.StringId, drill, gateway);
+                }
                 return vanilla + drill;
             }
             catch (Exception exception)

@@ -252,6 +252,12 @@ namespace CoherentWarAI.Settings
         public bool EnableLogging = true;
 
         /// <summary>
+        /// Write every decision as its own line (the diagnostics log the test tools parse)
+        /// instead of the compact log with weekly summaries.
+        /// </summary>
+        public bool DetailedDecisionLog = false;
+
+        /// <summary>
         /// Log every target-scoring decision. Very noisy - that path runs hundreds
         /// of times per game hour - so only worth enabling to debug one situation.
         /// </summary>

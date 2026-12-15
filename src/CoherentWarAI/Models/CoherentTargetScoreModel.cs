@@ -269,7 +269,7 @@ namespace CoherentWarAI.Models
             // This is the flip-flop being prevented: vanilla just wrote the target
             // off, and we are keeping the lord on it. Worth seeing in the log.
             WarAiStats.RecordHysteresisHold();
-            WarAiLog.Write("Hysteresis", string.Format(
+            WarAiLog.WriteEvent("Hysteresis", string.Format(
                 "{0} holds {1} ({2}) - vanilla would abort; ratio {3:F2}, {4} commitment, score {5:F1}",
                 mobileParty.LeaderHero?.Name, targetSettlement.Name, missionType,
                 ratio, isFresh ? "fresh" : "matured", held));
