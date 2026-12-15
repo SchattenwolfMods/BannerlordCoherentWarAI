@@ -4,6 +4,7 @@ using CoherentWarAI.Behaviors;
 using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Logic;
 using CoherentWarAI.Settings;
+using Helpers;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.GameComponents;
@@ -54,7 +55,19 @@ namespace CoherentWarAI.Models
                 // Inverse: the more exposed the settlement, the less a passing lord may
                 // strip from its garrison.
                 float multiplier = GetMultiplier(settlement, mobileParty);
-                return multiplier <= 0f ? vanilla : GarrisonPlanner.ScaleTroopCount(vanilla, 1f / multiplier);
+                int scaled = multiplier <= 0f ? vanilla : GarrisonPlanner.ScaleTroopCount(vanilla, 1f / multiplier);
+
+                // Rule 7 (G1): while a guard detachment is out, a lord may only take what
+                // is above the minimum crew - the weakened garrison is not stripped further.
+                if (GuardPatrolBehavior.TroopsOut(settlement) > 0 && scaled > 0)
+                {
+                    MobileParty garrisonParty = settlement.Town?.GarrisonParty;
+                    int regulars = garrisonParty?.MemberRoster.TotalRegulars ?? 0;
+                    int vanillaMinimum = settlement.IsTown ? GuardPatrolPlanner.VanillaMinimumTown : GuardPatrolPlanner.VanillaMinimumCastle;
+                    int minimumCrew = GuardPatrolPlanner.MinimumCrew(vanillaMinimum, TargetMen(settlement, garrisonParty));
+                    scaled = Math.Min(scaled, GuardPatrolPlanner.MaxTakeWhileDetachmentOut(regulars, minimumCrew));
+                }
+                return scaled;
             }
             catch (Exception exception)
             {
@@ -92,6 +105,36 @@ namespace CoherentWarAI.Models
                 result.Add(bonus, ThreatRecruitmentText);
             }
             return result;
+        }
+
+        /// <summary>
+        /// Vanilla's own ideal garrison strength (see
+        /// DefaultSettlementGarrisonModel.FindNumberOfTroopsToTakeFromGarrison), in the units of
+        /// the garrison's current strength.
+        /// </summary>
+        public static float VanillaIdealStrength(Settlement settlement)
+        {
+            float ideal = FactionHelper.FindIdealGarrisonStrengthPerWalledCenter(
+                settlement.MapFaction as Kingdom, settlement.OwnerClan);
+            ideal *= FactionHelper.OwnerClanEconomyEffectOnGarrisonSizeConstant(settlement.OwnerClan);
+            return ideal * (settlement.IsTown ? 2f : 1f);
+        }
+
+        /// <summary>Our garrison target strength: vanilla ideal x exposure multiplier. Shared by the defense panel and the guard patrols.</summary>
+        public static float TargetStrength(Settlement settlement)
+        {
+            return GarrisonTargetPlanner.TargetStrength(VanillaIdealStrength(settlement), GetMultiplier(settlement));
+        }
+
+        /// <summary>The target in men for the given garrison (0 when it is empty).</summary>
+        public static int TargetMen(Settlement settlement, MobileParty garrison)
+        {
+            if (garrison?.Party == null)
+            {
+                return 0;
+            }
+            return GarrisonTargetPlanner.TargetMen(TargetStrength(settlement),
+                garrison.Party.CalculateCurrentStrength(), garrison.MemberRoster.TotalManCount);
         }
 
         /// <summary>

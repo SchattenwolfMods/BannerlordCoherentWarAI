@@ -8,6 +8,7 @@ using TaleWorlds.CampaignSystem.Map;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
+using TaleWorlds.Library;
 
 namespace CoherentWarAI.Behaviors
 {
@@ -137,6 +138,76 @@ namespace CoherentWarAI.Behaviors
                 return 0f;
             }
             return _reportedThreat.TryGetValue(settlement, out float threat) ? threat : 0f;
+        }
+
+        /// <summary>
+        /// The enemy forces this settlement's realm knows about near it: sightings by the
+        /// realm's own lords that word has had time to carry here (the same rule
+        /// <see cref="SpreadToSettlements"/> applies) and that lie within the report reach.
+        /// Each force once, by the latest report; a party last seen inside an army is left
+        /// out, its strength being part of the army's. Empty when the network is off.
+        /// </summary>
+        internal static void CollectKnownEnemiesNear(Settlement settlement, List<KnownEnemyGroup> into)
+        {
+            CoherentWarAISettings settings = CoherentWarAISettings.Current;
+            if (settlement?.MapFaction == null || Sightings.Count == 0 || settings == null
+                || !settings.EnableSightingNetwork || Campaign.Current == null)
+            {
+                return;
+            }
+
+            float distanceUnit = Campaign.Current.GetAverageDistanceBetweenClosestTwoTownsWithNavigationType(
+                MobileParty.NavigationType.Default);
+            if (distanceUnit <= 0f)
+            {
+                return;
+            }
+            float reach = distanceUnit * settings.SightingReachFactor;
+            Vec2 here = settlement.Position.ToVec2();
+
+            Dictionary<MobileParty, Sighting> latest = new Dictionary<MobileParty, Sighting>();
+            Dictionary<MobileParty, float> absorbedHoursAgo = new Dictionary<MobileParty, float>();
+            foreach (Sighting sighting in Sightings)
+            {
+                if (sighting.Observer != settlement.MapFaction || sighting.Party == null)
+                {
+                    continue;
+                }
+                float hours = sighting.When.ElapsedHoursUntilNow;
+                float distance = here.Distance(sighting.Where.ToVec2());
+                if (distance > reach || !SightingNetwork.HasReached(distance, hours, settings.SightingRelaySpeed, distanceUnit))
+                {
+                    continue;
+                }
+
+                if (!latest.TryGetValue(sighting.Party, out Sighting held) || sighting.When >= held.When)
+                {
+                    latest[sighting.Party] = sighting;
+                }
+                if (sighting.Members != null)
+                {
+                    foreach (MobileParty member in sighting.Members)
+                    {
+                        if (!absorbedHoursAgo.TryGetValue(member, out float seenInArmy) || hours < seenInArmy)
+                        {
+                            absorbedHoursAgo[member] = hours;
+                        }
+                    }
+                }
+            }
+
+            foreach (KeyValuePair<MobileParty, Sighting> entry in latest)
+            {
+                Sighting sighting = entry.Value;
+                if (absorbedHoursAgo.TryGetValue(entry.Key, out float absorbed)
+                    && sighting.When.ElapsedHoursUntilNow >= absorbed)
+                {
+                    continue;
+                }
+                string name = sighting.Party.LeaderHero?.Name?.ToString() ?? sighting.Party.Name?.ToString() ?? string.Empty;
+                into.Add(new KnownEnemyGroup(name, sighting.EnemyStrength, here.Distance(sighting.Where.ToVec2())));
+            }
+            into.Sort((a, b) => a.Distance.CompareTo(b.Distance));
         }
 
         public override void RegisterEvents()

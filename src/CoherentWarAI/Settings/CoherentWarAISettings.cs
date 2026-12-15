@@ -60,6 +60,19 @@ namespace CoherentWarAI.Settings
         public bool EnableBorderDrill = true;
         public int BorderDrillXp = GarrisonDrillPlanner.DefaultDrillXp;
         public float BorderDrillWageSharePerXp = GarrisonDrillPlanner.DefaultWageSharePerXp;
+
+        // Slice G3 - defense panel for player fiefs; patrol default applies to fiefs without an explicit choice.
+        public bool EnableDefensePanel = true;
+        public bool PlayerFiefPatrolDefault;
+
+        // Slice G1 - guard patrols: garrison detachments that sally out against weaker nearby enemies.
+        public bool EnableGuardPatrols = true;
+        public float PatrolBandLow = GuardPatrolPlanner.DefaultBandLow;
+        public float PatrolBandHigh = GuardPatrolPlanner.DefaultBandHigh;
+        public float PatrolMaxGarrisonShare = GuardPatrolPlanner.DefaultMaxGarrisonShare;
+        public int PatrolMinDetachment = GuardPatrolPlanner.DefaultMinDetachment;
+        public float PatrolMaxHours = GuardPatrolPlanner.DefaultMaxHours;
+        public int PatrolMapCap = GuardPatrolPlanner.DefaultMapCap;
         public float InteriorBase = GarrisonPlanner.DefaultInteriorBase;
         public float BorderBase = GarrisonPlanner.DefaultBorderBase;
         public float GarrisonThreatGain = GarrisonPlanner.DefaultThreatGain;

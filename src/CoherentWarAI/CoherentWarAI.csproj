@@ -82,6 +82,18 @@
       <HintPath>$(BannerlordBinPath)\TaleWorlds.Engine.GauntletUI.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="TaleWorlds.Core.ViewModelCollection">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.Core.ViewModelCollection.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.InputSystem">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.InputSystem.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.TwoDimension">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.TwoDimension.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="TaleWorlds.ScreenSystem">
       <HintPath>$(BannerlordBinPath)\TaleWorlds.ScreenSystem.dll</HintPath>
       <Private>False</Private>
@@ -97,9 +109,12 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Logic\GuardPatrolPlanner.cs" />
     <Compile Include="Behaviors\BanditHuntBehavior.cs" />
+    <Compile Include="Behaviors\GuardPatrolBehavior.cs" />
     <Compile Include="Behaviors\ChokepointMapBehavior.cs" />
     <Compile Include="Behaviors\CommandBehavior.cs" />
+    <Compile Include="Behaviors\DefensePanelBehavior.cs" />
     <Compile Include="Behaviors\MapMarkerBehavior.cs" />
     <Compile Include="UI\UnknownSettlementMarkerView.cs" />
     <Compile Include="UI\UnknownMarkersVM.cs" />
@@ -131,13 +146,19 @@
     <Compile Include="Logic\NavalPatrolDispatch.cs" />
     <Compile Include="Logic\NavalPatrolPlanner.cs" />
     <Compile Include="Logic\GarrisonPlanner.cs" />
+    <Compile Include="Logic\GarrisonTargetPlanner.cs" />
     <Compile Include="Logic\GarrisonDrillPlanner.cs" />
+    <Compile Include="Logic\DefensePanelPlanner.cs" />
+    <Compile Include="Logic\DefensePanelSnapshot.cs" />
     <Compile Include="Logic\NearbyForce.cs" />
     <Compile Include="Logic\PosturePlanner.cs" />
     <Compile Include="Logic\PostureScoring.cs" />
     <Compile Include="Logic\PostureCarryOver.cs" />
     <Compile Include="Logic\TargetWeights.cs" />
     <Compile Include="Models\CoherentGarrisonModel.cs" />
+    <Compile Include="UI\DefensePanel\DefensePanelLauncher.cs" />
+    <Compile Include="UI\DefensePanel\DefensePanelSnapshotBuilder.cs" />
+    <Compile Include="UI\DefensePanel\DefensePanelVM.cs" />
     <Compile Include="Models\CoherentBorderDrill.cs" />
     <Compile Include="Models\CoherentDailyTroopXpBonusModel.cs" />
     <Compile Include="Models\CoherentPartyWageModel.cs" />
@@ -166,6 +187,10 @@
       <GuiFiles Include="$(ProjectDir)GUI\**\*.*" />
     </ItemGroup>
     <Copy SourceFiles="@(GuiFiles)" DestinationFolder="$(ModOutputPath)\GUI\%(RecursiveDir)" Condition="'@(GuiFiles)' != ''" />
+    <ItemGroup>
+      <ModuleDataFiles Include="$(ProjectDir)ModuleData\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModuleDataFiles)" DestinationFiles="@(ModuleDataFiles->'$(ModOutputPath)\ModuleData\%(RecursiveDir)%(Filename)%(Extension)')" Condition="'@(ModuleDataFiles)' != ''" />
     <Message Text="Deployed CoherentWarAI mod to $(ModOutputPath)" Importance="high" />
   </Target>
 </Project>

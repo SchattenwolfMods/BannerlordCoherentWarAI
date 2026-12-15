@@ -65,12 +65,74 @@ Fortifications that face a kingdom at war with their owner train their garrison
 harder: `CoherentDailyTroopXpBonusModel` adds `GarrisonDrillPlanner.DrillXp` to
 vanilla's daily troop XP (`BorderDrillXp` 3 x exposure, where exposure is 0.5 at a
 plain border and 1 at a perfect gateway; 0 in the interior, in peace, or when the
-owner clan has no gold - the "empty treasury" rule). The price is a line "Border
-drill" on the garrison wage (`CoherentPartyWageModel`, +10 % per XP, so +30 % at 3
-XP), visible in the clan finances. Both models read one helper
+owner clan has no gold, or when the garrison has a wage limit that its base wage plus
+the surcharge would exceed - the "cannot pay" rule). The price is a surcharge on the
+garrison wage (`CoherentPartyWageModel`, +10 % per XP, so +30 % at 3 XP). It is paid:
+vanilla's clan finance reads only the int `TotalWage`, which includes it. It is itemized
+as a "Border drill" line in `TotalWageExplained`, but vanilla displays that explanation
+only for the main party's wage tooltips, so for garrisons the line (and the gold per day)
+is shown in the defense panel, not in the clan finance screen. Both models read one helper
 (`CoherentBorderDrill`), so cost and benefit share their conditions. The XP bonus
 is added, not multiplied, because vanilla's garrison XP routine returns early when
 the bonus is not positive. One `[Drill]` log line per drilling fief and day.
+
+#### Defense panel (G3)
+Player fiefs get a "Defense" option in the `town_keep` and `castle` menus, inserted right
+behind vanilla's `manage_garrison` (`DefensePanelBehavior`, registered on
+`OnAfterSessionLaunched` so vanilla's options already exist). `DefensePanelSnapshotBuilder`
+reads the engine facts (active threat, enemies known through the sighting network only,
+garrison and militia strength, target = vanilla ideal x our multiplier, wage limit, drill)
+into an engine-free `DefensePanelSnapshot`; `DefensePanelPlanner` turns it into threat band,
+two bar fractions, target fill and one recommendation. Patrol on/off per fief is stored as
+two `List<string>` of settlement ids in `SyncData` (vanilla registers that container, not
+`Dictionary<string,bool>`); unset fiefs follow `PlayerFiefPatrolDefault`.
+
+The window (`DefensePanelLauncher`, `DefensePanelVM`, prefab `GUI/Prefabs/CoherentWarAI_DefensePanel.xml` plus
+two row prefabs) is an own `GauntletLayer` (order 4000) added to the top screen (the map) so the
+town or castle menu stays underneath. Vanilla model: `GauntletClanScreen`. Input is restricted and
+the layer is the focus layer; Esc is polled per frame from `SubModule.OnApplicationTick`; time is
+stopped and locked while open and restored on close. Teardown mirrors vanilla: remove layer, drop
+focus, release movie, finalize the VM, unload sprite category `ui_clan` only if the panel loaded
+it. Open, tick, close and refresh are wrapped in `WarAiLog.ErrorOnce`; a failure shows nothing
+and logs once. Sections: threat (level, percent of the defence, known enemy groups from the
+sighting network, at most four rows plus "and N more", an empty-state sentence), garrison
+against enemy (two bars), target size (bar, reason line, wage limit line), one recommendation,
+patrol (toggle bound to `SetPlayerPatrolEnabled`, status line "Patrol out: N men, H h" or "No detachment out",
+from `GuardPatrolBehavior.TryGetDetachment`/`TroopsOut`), drill (XP/day and gold/day). Distances are shown as days of travel:
+map distance / (`Campaign.EstimatedAverageLordPartySpeed` x 24 h), `DefensePanelPlanner.TravelDays`
+(speed unit per hour is an assumption until seen on screen). All strings are `{=CWAI_...}`
+with an English fallback; the German texts are in `ModuleData/Languages/DE/cwai_strings_de.xml`
+(`LocalizationKeysTests` fails when a key has no German text). UI rules:
+`docs/design/PRINZIPIEN.md`.
+#### Guard patrols (G1)
+`GuardPatrolBehavior` sends part of a threatened border garrison out as a leaderless
+`CustomPartyComponent` party ("<fortress> Guard"). All rules live in the engine-free
+`GuardPatrolPlanner`: dispatch only in the threat band (default 0.15 to 0.8, never at
+parity or under siege), size = min(30 % of the garrison, surplus over max(vanilla
+minimum 25/50, 60 % of the target size)); the target is the one the defense panel shows
+(vanilla ideal strength x our multiplier, `GarrisonTargetPlanner`), converted to men with
+the garrison's strength per man, none for an empty garrison), at least 20 men, one patrol per fortress,
+max(2, border fortresses / 3) per realm, 30 on the map. Daily work runs only for
+fortresses of realms at war; hourly work only for active patrols. Healthy regulars
+move with their XP (wounded and heroes stay); the dungeon's prisoners stay. Prisoners the
+patrol takes are handled like any AI party's: on entering its own fortress vanilla sells the
+regular ones and hands over heroes (`PartiesSellPrisonerCampaignBehavior`); anything left at
+the merge goes to the fortress dungeon (from where vanilla sells a share
+of the regular prisoners every day). Vanilla AI does not make
+a leaderless custom party engage, so the behavior picks the weakest hostile party in
+the patrol radius that it outmatches 1.5 to 1 and issues `SetMoveEngageParty`. The
+patrol ends on time, threat gone, losses, siege or loss of the home fortress, goes to
+the home or nearest own fortress and merges into its garrison on `SettlementEntered`
+(a garrison party is created via `Settlement.AddGarrisonParty` if missing); with no
+fortress left the party is disbanded. While a patrol is out,
+`CoherentGarrisonModel.FindNumberOfTroopsToTakeFromGarrison` sizes the lord's take
+against garrison plus detachment (rule 7). Persistence: parallel `List<string>` and
+`List<float>` of vanilla types (party id, home id, start hour, start strength), no own
+saveable types; on load, stale entries are dropped and unlisted parties named like ours
+are adopted and sent home (matched by home settlement and the localized name, so the game
+language does not matter; the factory cannot set a StringId). Player fiefs patrol only when
+the per-fief switch in the defense panel is on (default `PlayerFiefPatrolDefault`, off). Switching the feature off or the MCM recall button sends
+all patrols home. Log category `[Patrol]`.
 
 ### Slice B - Strategic coordinator (`CampaignBehaviorBase`)
 A per-kingdom strategic layer that derives fronts and per-objective "claims" from

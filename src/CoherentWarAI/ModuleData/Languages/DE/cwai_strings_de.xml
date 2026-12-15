@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" type="string">
+  <tags>
+    <tag language="Deutsch" />
+  </tags>
+  <strings>
+    <string id="CWAI_BorderDrill" text="Grenzdrill" />
+    <string id="CWAI_DefAdviceCalm" text="Ruhig und zu mindestens {PERCENT} % besetzt: Truppen dürfen ins Feld ziehen." />
+    <string id="CWAI_DefAdviceHint" text="Ein Rat aus den obigen Zahlen. Reihenfolge: Belagerung, Lohnlimit, Feind am Tor, Rekrutieren." />
+    <string id="CWAI_DefAdviceHold" text="Feind vor dem Tor: Garnison und anwesende Lords hier halten." />
+    <string id="CWAI_DefAdviceRecruit" text="Die Garnison liegt unter {PERCENT} % ihres Solls: mehr Truppen rekrutieren." />
+    <string id="CWAI_DefAdviceSiege" text="Belagert: Haltet die Mauern und entsetzt die Festung." />
+    <string id="CWAI_DefAdviceWage" text="Lohnlimit erhöhen: Es bezahlt weniger Garnison als das Soll." />
+    <string id="CWAI_DefClose" text="Schließen" />
+    <string id="CWAI_DefCloseHint" text="Schließt das Fenster. Esc tut dasselbe." />
+    <string id="CWAI_DefContext" text="{REALM} - Bedrohung: {LEVEL}" />
+    <string id="CWAI_DefReportUnavailable" text="Der Verteidigungsbericht ist gerade nicht verfügbar." />
+    <string id="CWAI_DefDistance" text="{DAYS} Tage entfernt" />
+    <string id="CWAI_DefDrillHint" text="Tägliche Erfahrung, die die Garnison durch den Grenzdrill gewinnt, und der Mehrlohn pro Tag dafür." />
+    <string id="CWAI_DefDrillLabel" text="Grenzdrill" />
+    <string id="CWAI_DefDrillNone" text="Kein Grenzdrill" />
+    <string id="CWAI_DefDrillValue" text="+{XP} EP/Tag, {GOLD} Gold/Tag" />
+    <string id="CWAI_DefEnemiesHeader" text="Bekannte Feindgruppen" />
+    <string id="CWAI_DefEnemiesHint" text="Vom Sichtungsnetz Eures Reiches gemeldet. Stärke ist die Schätzung für die Gruppe, bei einem Heerführer das ganze Heer. Entfernung in Reisetagen mit der Geschwindigkeit einer durchschnittlichen Lord-Gruppe." />
+    <string id="CWAI_DefEnemyHint" text="Summe der Stärke aller bekannten Feindgruppen in der Nähe. Unbekannte Gruppen zählen nicht." />
+    <string id="CWAI_DefEnemyLabel" text="Bekannte Feinde" />
+    <string id="CWAI_DefLevelBesieged" text="Belagert" />
+    <string id="CWAI_DefLevelCalm" text="Ruhig" />
+    <string id="CWAI_DefLevelSevere" text="Schwer bedroht" />
+    <string id="CWAI_DefLevelThreatened" text="Bedroht" />
+    <string id="CWAI_DefLevelWatchful" text="Wachsam" />
+    <string id="CWAI_DefMoreEnemies" text="und {COUNT} weitere Gruppen" />
+    <string id="CWAI_DefNoEnemies" text="In der Nähe dieser Festung ist keine Feindgruppe bekannt." />
+    <string id="CWAI_DefOwnHint" text="Aktuelle Stärke von Garnison plus Stadtmiliz. Die stärkere der beiden Seiten füllt ihren Balken." />
+    <string id="CWAI_DefOwnLabel" text="Garnison und Miliz" />
+    <string id="CWAI_DefPatrolHint" text="An: Die Garnison darf eine Abordnung zur Sicherung der Umgebung aussenden. Aus: Sie bleibt hinter den Mauern. Gilt nur für diese Festung." />
+    <string id="CWAI_DefPatrolLabel" text="Wachpatrouille aussenden" />
+    <string id="CWAI_DefPatrolNone" text="Keine Abordnung unterwegs" />
+    <string id="CWAI_DefPatrolOut" text="Patrouille unterwegs: {MEN} Mann, {HOURS} Std." />
+    <string id="CWAI_DefPatrolStatusHint" text="Ob gerade eine Wachabordnung dieser Garnison auf der Karte unterwegs ist." />
+    <string id="CWAI_DefReasonHint" text="So setzt sich die Sollstärke zusammen: das Vanilla-Ideal dieser Festung mal ein Faktor, der für Grenzfestungen, Tore und bedrohte Festungen steigt." />
+    <string id="CWAI_DefReasonPlain" text="Kein Zuschlag für Grenzlage, Torfunktion oder Bedrohung. Es gilt das Vanilla-Ideal von {IDEAL} Stärke." />
+    <string id="CWAI_DefReasonRaised" text="Das Vanilla-Ideal liegt bei {IDEAL} Stärke, um {PERCENT} % erhöht für Grenzlage, Torfunktion und Bedrohung." />
+    <string id="CWAI_DefSecAdvice" text="Empfehlung" />
+    <string id="CWAI_DefSecDrill" text="Drill" />
+    <string id="CWAI_DefSecGarrison" text="Garnison gegen Feind" />
+    <string id="CWAI_DefSecPatrol" text="Patrouille" />
+    <string id="CWAI_DefSecTarget" text="Sollstärke" />
+    <string id="CWAI_DefSecThreat" text="Bedrohung" />
+    <string id="CWAI_DefStrength" text="{STRENGTH} Stärke" />
+    <string id="CWAI_DefTargetHint" text="Tatsächliche Garnisonsstärke gegen die Sollstärke. Der Balken ist voll, wenn die Garnison das Soll erreicht hat." />
+    <string id="CWAI_DefTargetLabel" text="Garnison / Soll" />
+    <string id="CWAI_DefTargetValue" text="{ACTUAL} / {TARGET} Stärke" />
+    <string id="CWAI_DefThreatHint" text="Bekannte feindliche Stärke in der Nähe gegen Garnison und Miliz. Wachsam ab 10 %, bedroht ab 50 %, schwer ab 100 %. Eine Belagerung ist immer die höchste Stufe." />
+    <string id="CWAI_DefThreatLabel" text="Bedrohungsstufe" />
+    <string id="CWAI_DefThreatValue" text="{LEVEL}, Feind bei {PERCENT} % der Verteidigung" />
+    <string id="CWAI_DefTitle" text="Verteidigung von {FIEF}" />
+    <string id="CWAI_DefWageHint" text="Das im Stadtbildschirm gesetzte Lohnlimit der Garnison. Liegt es unter der Sollstärke, bleibt die Garnison darunter." />
+    <string id="CWAI_DefWageLimit" text="Das Lohnlimit von {GOLD} Gold/Tag reicht für etwa {STRENGTH} Stärke." />
+    <string id="CWAI_DefenseMenu" text="Verteidigung" />
+    <string id="CWAI_DefenseMenuHint" text="Bedrohung, Garnison gegen bekannte Feinde, Sollstärke und Patrouille dieser Festung." />
+    <string id="CWAI_GarrisonThreatRecruit" text="Bedrohte Siedlung" />
+    <string id="CWAI_GuardPatrolName" text="{SETTLEMENT}-Wache" />
+  </strings>
+</base>

@@ -6,6 +6,7 @@ using CoherentWarAI.Behaviors;
 using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Models;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.GameMenus;
 using TestRig.Harness.Logic;
 
 namespace CoherentWarAI.Scenarios
@@ -36,6 +37,7 @@ namespace CoherentWarAI.Scenarios
             CheckBehavior(ctx, "behavior.WarCoordinator", campaign.GetCampaignBehavior<WarCoordinatorBehavior>());
             CheckBehavior(ctx, "behavior.ChokepointMap", campaign.GetCampaignBehavior<ChokepointMapBehavior>());
             CheckBehavior(ctx, "behavior.MapMarker", campaign.GetCampaignBehavior<MapMarkerBehavior>());
+            CheckBehavior(ctx, "behavior.GuardPatrol", campaign.GetCampaignBehavior<GuardPatrolBehavior>());
             CheckBehavior(ctx, "behavior.SettingsSync", campaign.GetCampaignBehavior<SettingsSyncBehavior>());
 
             // The mod's models extend the previously registered model (BaseModel), so another
@@ -52,7 +54,30 @@ namespace CoherentWarAI.Scenarios
             CheckModel<CoherentPartyWageModel>(ctx, "model.PartyWageModel",
                 campaign.Models.PartyWageModel);
 
+            // Slice G3: the defense panel entry is registered in both fortress menus.
+            CheckMenuOption(ctx, campaign, "menu.town_keep.cwai_defense", "town_keep");
+            CheckMenuOption(ctx, campaign, "menu.castle.cwai_defense", "castle");
+
             CheckLogForErrors(ctx);
+        }
+
+        private static void CheckMenuOption(IScenarioContext ctx, Campaign campaign, string name, string menuId)
+        {
+            GameMenu menu = campaign.GameMenuManager.GetGameMenu(menuId);
+            bool found = false;
+            if (menu != null)
+            {
+                foreach (GameMenuOption option in menu.MenuOptions)
+                {
+                    if (option.IdString == "cwai_defense")
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            ctx.Check(name, found, "option cwai_defense registered in menu " + menuId,
+                menu == null ? "menu missing" : (found ? "ok" : "missing"));
         }
 
         // F-S6-6. The harness calls a health scenario twice on this same instance: before the soak

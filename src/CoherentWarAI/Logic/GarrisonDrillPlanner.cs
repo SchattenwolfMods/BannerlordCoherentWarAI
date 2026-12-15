@@ -33,6 +33,28 @@ namespace CoherentWarAI.Logic
             return (int)Math.Round(drillXpSetting * exposure, MidpointRounding.AwayFromZero);
         }
 
+        /// <summary>
+        /// Whether the garrison wage including the drill surcharge stays within the wage limit
+        /// of the garrison (always true without a limit). The base wage is the wage without
+        /// our surcharge; the total is truncated to whole gold like the vanilla wage.
+        /// <c>ExplainedNumber.AddFactor</c> adds the factor to the sum of factors, which multiplies the
+        /// <c>BaseNumber</c> (not the result), so the surcharge is <c>baseNumber * factor</c> on top of
+        /// the result of the model below ours.
+        /// </summary>
+        /// <param name="baseResult">ResultNumber of the wage from the model below ours.</param>
+        /// <param name="baseNumber">BaseNumber of that explained number (what a new factor multiplies).</param>
+        public static bool WageWithinLimit(bool hasWageLimit, int wageLimit, float baseResult, float baseNumber, int drillXp, float perXpShare)
+        {
+            if (!hasWageLimit)
+            {
+                return true;
+            }
+            float result = float.IsNaN(baseResult) || float.IsInfinity(baseResult) ? 0f : Math.Max(0f, baseResult);
+            float number = float.IsNaN(baseNumber) || float.IsInfinity(baseNumber) ? 0f : Math.Max(0f, baseNumber);
+            float total = result + number * WageSurchargeFactor(drillXp, perXpShare);
+            return Math.Floor(total) <= wageLimit;
+        }
+
         /// <summary>Fraction added to the garrison wage for the given drill XP (never negative).</summary>
         public static float WageSurchargeFactor(int drillXp, float perXpShare)
         {

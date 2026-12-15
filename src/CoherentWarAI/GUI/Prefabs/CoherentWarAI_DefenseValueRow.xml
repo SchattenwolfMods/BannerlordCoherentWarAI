@@ -1,0 +1,19 @@
+<!--
+  Defense panel: one label / value row with a hint over the whole row. Data source: DefenseRowVM.
+  Label and value brushes are the Clan screen's stat rows (SandBox\GUI\Brushes\Clan.xml).
+-->
+<Prefab>
+  <Window>
+    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="4">
+      <Children>
+        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight">
+          <Children>
+            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="260" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@Label" />
+            <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.TextHorizontalAlignment="Right" Text="@Value" />
+          </Children>
+        </ListPanel>
+        <HintWidget DataSource="{Hint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

@@ -48,5 +48,20 @@ namespace CoherentWarAI.Tests
         {
             Assert.Equal(expected, GarrisonDrillPlanner.WageSurchargeFactor(xp, share), 4);
         }
+
+        [Theory]
+        [InlineData(false, 0, 1000f, 1000f, 3, 0.10f, true)]   // no limit: always affordable
+        [InlineData(true, 130, 100f, 100f, 3, 0.10f, true)]   // 100 * 1.3 = 130 fits exactly
+        [InlineData(true, 129, 100f, 100f, 3, 0.10f, false)]  // one gold short
+        [InlineData(true, 120, 100f, 100f, 0, 0.10f, true)]   // no drill, base wage alone fits
+        [InlineData(true, 99, 100f, 100f, 0, 0.10f, false)]   // base wage alone already over the limit
+        [InlineData(true, 100, 100f, 100f, 1, 0.005f, true)]  // 100.5 truncates to 100 like the vanilla wage
+        [InlineData(true, 100, float.NaN, float.NaN, 3, 0.10f, true)]
+        [InlineData(true, 110, 80f, 100f, 3, 0.10f, true)]    // result 80 (base 100, -20%): surcharge is 30 of the BaseNumber
+        [InlineData(true, 109, 80f, 100f, 3, 0.10f, false)]
+        public void WageWithinLimit_ChecksBaseWagePlusSurcharge(bool hasLimit, int limit, float baseResult, float baseNumber, int xp, float share, bool expected)
+        {
+            Assert.Equal(expected, GarrisonDrillPlanner.WageWithinLimit(hasLimit, limit, baseResult, baseNumber, xp, share));
+        }
     }
 }

@@ -237,6 +237,56 @@ namespace CoherentWarAI.Settings
         [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
         public float BorderDrillWageSharePerXp { get; set; } = GarrisonDrillPlanner.DefaultWageSharePerXp;
 
+        [SettingPropertyBool("Defense panel", Order = 9, RequireRestart = false,
+            HintText = "Adds a \"Defense\" entry to the keep and castle menus of your own fiefs: threat, garrison against known enemies, target size, one recommendation, patrol and drill status.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
+        public bool EnableDefensePanel { get; set; } = true;
+
+        [SettingPropertyBool("Patrols on by default (your fiefs)", Order = 10, RequireRestart = false,
+            HintText = "Whether your own fortresses send out guard patrols unless you chose otherwise for that fief in the defense panel. Off by default: patrols cost garrison strength and are opt-in.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 6)]
+        public bool PlayerFiefPatrolDefault { get; set; } = false;
+
+        [SettingPropertyBool("Guard patrols", Order = 11, RequireRestart = false,
+            HintText = "Threatened border fortresses send part of their garrison out as a patrol against clearly weaker enemies nearby, and take the men back afterwards. Turning this off recalls every patrol on the next tick. Before removing the mod, switch this off and wait one in-game day. Player fiefs follow the per-fief switch in the defense panel (default off, set in MCM).")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 8)]
+        public bool EnableGuardPatrols { get; set; } = true;
+
+        [SettingPropertyFloatingInteger("Patrol: lowest threat", 0f, 1f, "0.00", Order = 12, RequireRestart = false,
+            HintText = "A patrol only leaves when the threat to the fortress (enemy strength relative to its defenders) is at least this high.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 8)]
+        public float PatrolBandLow { get; set; } = GuardPatrolPlanner.DefaultBandLow;
+
+        [SettingPropertyFloatingInteger("Patrol: highest threat", 0f, 1f, "0.00", Order = 13, RequireRestart = false,
+            HintText = "No patrol leaves when the threat is above this. At parity (1.00) or above the garrison always stays inside.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 8)]
+        public float PatrolBandHigh { get; set; } = GuardPatrolPlanner.DefaultBandHigh;
+
+        [SettingPropertyFloatingInteger("Patrol: max garrison share", 0.05f, 0.6f, "0%", Order = 14, RequireRestart = false,
+            HintText = "Largest share of the garrison a patrol may take. It never takes the garrison below the vanilla minimum or 60 % of the target size.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 8)]
+        public float PatrolMaxGarrisonShare { get; set; } = GuardPatrolPlanner.DefaultMaxGarrisonShare;
+
+        [SettingPropertyInteger("Patrol: minimum size", 5, 100, "0", Order = 15, RequireRestart = false,
+            HintText = "No patrol is formed below this many men.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 8)]
+        public int PatrolMinDetachment { get; set; } = GuardPatrolPlanner.DefaultMinDetachment;
+
+        [SettingPropertyFloatingInteger("Patrol: max hours out", 6f, 72f, "0", Order = 16, RequireRestart = false,
+            HintText = "A patrol returns to its garrison after at most this many game hours.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 8)]
+        public float PatrolMaxHours { get; set; } = GuardPatrolPlanner.DefaultMaxHours;
+
+        [SettingPropertyInteger("Patrol: map-wide cap", 1, 100, "0", Order = 17, RequireRestart = false,
+            HintText = "Most patrols out at the same time on the whole map.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 8)]
+        public int PatrolMapCap { get; set; } = GuardPatrolPlanner.DefaultMapCap;
+
+        [SettingPropertyButton("Recall all guard patrols", Content = "Recall", Order = 18, RequireRestart = false,
+            HintText = "Sends every patrol home now; the men rejoin their garrison when they arrive. Only works inside a running campaign.")]
+        [SettingPropertyGroup(GarrisonGroup, GroupOrder = 8)]
+        public System.Action RecallGuardPatrols { get; set; } = Behaviors.GuardPatrolBehavior.RecallAll;
+
         [SettingPropertyBool("Idle defenders hunt bandits", Order = 6, RequireRestart = false,
             HintText = "Vanilla lords never seek bandits out at all - they only fight them by walking into them. Lords held back for defence with nothing to do will now clear nearby bands, which protects villages and is how troops gain experience.")]
         [SettingPropertyGroup(CoordinationGroup, GroupOrder = 3)]
@@ -393,6 +443,15 @@ namespace CoherentWarAI.Settings
             target.EnableBorderDrill = EnableBorderDrill;
             target.BorderDrillXp = BorderDrillXp;
             target.BorderDrillWageSharePerXp = BorderDrillWageSharePerXp;
+            target.EnableDefensePanel = EnableDefensePanel;
+            target.PlayerFiefPatrolDefault = PlayerFiefPatrolDefault;
+            target.EnableGuardPatrols = EnableGuardPatrols;
+            target.PatrolBandLow = PatrolBandLow;
+            target.PatrolBandHigh = PatrolBandHigh;
+            target.PatrolMaxGarrisonShare = PatrolMaxGarrisonShare;
+            target.PatrolMinDetachment = PatrolMinDetachment;
+            target.PatrolMaxHours = PatrolMaxHours;
+            target.PatrolMapCap = PatrolMapCap;
             target.InteriorBase = InteriorBase;
             target.BorderBase = BorderBase;
             target.RecruitCapMax = RecruitCapMax;
