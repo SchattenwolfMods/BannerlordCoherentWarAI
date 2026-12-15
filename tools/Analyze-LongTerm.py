@@ -33,6 +33,15 @@ UNDER_GOLD = 8000
 
 CONFIG = {"gate": 0.20, "seed": 12345, "boot": 2000, "perm": 4000}
 
+# The metric that carries the verdict of its hypothesis, fixed before the runs (ticket T-0632). The other rows
+# are context: with ~40 rows and 10 % chance hits each, some would look like a result by accident.
+PRIMARY = ("h1.flipped2", "h2.core_losses", "h3.gate_mean", "h4.second_taken_share", "h5.defend_share",
+           "h6.owner_react_share", "h7.pre_share")
+MIN_EVENTS = 10  # a share or mean over fewer events in any run carries no verdict
+
+# Fiefs handed over without a conquest: no back-and-forth, no loss of a siege.
+PEACEFUL = ("ByKingDecision", "ByLeaveFaction", "ByGift", "ByBarter", "ByClanDestruction")
+
 # Which direction counts as "better" for the on side against the off side, one place for all metrics:
 # "higher" / "lower" / "none" (context row, not rated).
 DIRECTION = {
@@ -62,6 +71,7 @@ DIRECTION = {
     "h5.attack_share": "none",
     "h5.rest_share": "none",
     "h6.owner_react_share": "higher",
+    "h6.owner_inside_share": "higher",
     "h6.owner_react_median_h": "lower",
     "h6.others_react_share": "none",
     "h6.others_react_median_h": "none",
@@ -166,15 +176,15 @@ class Built:
             return [i for i in items if num(i, "day", 0.0) <= upto]
 
         # changes of kingdom, annotated with the n-th change of the fief and recapture within 30 days.
-        # An award inside the kingdom (a king's decision after a capture) is no back-and-forth: awards only.
+        # An award inside the kingdom or a clan that changes sides with its fiefs is no conquest: transfers only.
         self.owner = []
-        self.awards = []
+        self.transfers = []
         last_by_fief = defaultdict(list)
         for item in sorted(keep(ev.get("owner", [])), key=lambda i: num(i, "day", 0.0)):
             fief = item.get("fief")
             day = num(item, "day", 0.0)
-            if item.get("from") == item.get("to"):
-                self.awards.append(dict(item, _day=day, _k=item.get("from", "-")))
+            self.transfers.append(dict(item, _day=day))
+            if item.get("from") == item.get("to") or item.get("detail") in PEACEFUL:
                 continue
             history = last_by_fief[fief]
             rec = dict(item)
@@ -222,6 +232,8 @@ class Built:
 
         self.battles = []
         for item in keep(ev.get("battle", [])):
+            if item.get("att", "-") == "-" or item.get("def", "-") == "-":
+                continue  # against bandits: says nothing about the war
             rec = dict(item)
             rec["_day"] = num(item, "day", 0.0)
             kingdoms = (item.get("att") or "-").split(",")
@@ -273,7 +285,7 @@ class Built:
     # Owner of a fief at a day: day-0 map kingdom, then the owner changes.
     def _owner_at(self, fief, day):
         owner = (self.run.fiefs.get(fief) or {}).get("kingdom")
-        for rec in self.owner:
+        for rec in self.transfers:
             if rec.get("fief") == fief and rec["_day"] <= day:
                 owner = rec.get("to")
         return owner
@@ -361,14 +373,10 @@ class View:
 # ---------------------------------------------------------------------------------------------- metrics
 
 def involved_events(v):
-    """(men, gate, ftype, fclass) of battles and sieges."""
+    """(men, gate, ftype, fclass) of battles; an assault on a besieged fief is one of them."""
     out = []
     for b in v.battles:
         out.append((b["_men"], num(b, "gate", 0.0), b.get("ftype"), b.get("fclass")))
-    for s in v.sieges:
-        fief = v.fiefs.get(s.get("fief")) or {}
-        men = num(s, "men", 0.0) + s["_def_total"]
-        out.append((men, num(fief, "gate", 0.0), fief.get("type"), fief.get("class")))
     return out
 
 
@@ -381,7 +389,13 @@ def _owner_react(ep):
 
 
 def _owner_available(ep):
-    return ep["_start"].get("owner_act") not in ("prisoner", "noparty", "dead", "none", "-")
+    """The owner could come: free, with a party, and not inside from the start (that is m_h6_owner_inside)."""
+    return ep["_start"].get("owner_act") not in ("prisoner", "noparty", "dead", "none", "-", "inside")
+
+
+def m_h6_owner_inside(v):
+    eps = sieged_episodes(v)
+    return share(sum(1 for e in eps if e["_start"].get("owner_act") == "inside"), len(eps))
 
 
 def sieged_episodes(v):
@@ -714,6 +728,7 @@ HYPOTHESES = [
     ]),
     ("H6 owner attachment", [
         ("h6.owner_react_share", "share of sieges where the owner headed for the fief", m_h6_owner_react),
+        ("h6.owner_inside_share", "share of sieges where the owner was inside from the start", m_h6_owner_inside),
         ("h6.owner_react_median_h", "median hours until the owner reacts", m_h6_owner_react_h),
         ("h6.others_react_share", "share of the other lords reacting", m_h6_others_react),
         ("h6.others_react_median_h", "median hours until other lords react", m_h6_others_react_h),
@@ -780,8 +795,26 @@ def _orient(direction, sign):
     return "better" if good else "worse"
 
 
+# Events behind a primary metric that is a share or a mean (counts per year need no minimum).
+EVENTS = {
+    "h3.gate_mean": lambda v: sum(1 for _, gate, _, _ in involved_events(v) if gate >= CONFIG["gate"]),
+    "h4.second_taken_share": lambda v: len(v.pairs),
+    "h5.defend_share": lambda v: len(v.armies),
+    "h6.owner_react_share": lambda v: sum(1 for e in sieged_episodes(v) if _owner_available(e)),
+    "h7.pre_share": lambda v: len(sieged_episodes(v)),
+}
+
+
+def check_variant(run, side):
+    """Error text when the log belongs to the other side, else None (swapped lists would invert every verdict)."""
+    for item in run.events.get("start", []):
+        if item.get("variant") not in (None, side):
+            return f"{run.path}: variant {item.get('variant')}, expected {side}"
+    return None
+
+
 def verdict_seeds(direction, ons, offs):
-    """Paired by order. Returns (verdict, mean difference, spread, note)."""
+    """Returns (verdict, mean difference, spread, note)."""
     pairs = [(a, b) for a, b in zip(ons, offs) if a is not None and b is not None]
     if len(pairs) < 2:
         return "not distinguishable", None, None, "fewer than 2 complete seed pairs"
@@ -882,7 +915,11 @@ def analyze(on_runs, off_runs, gate=0.20, seed=12345):
             row = {"id": metric_id, "label": label, "direction": direction, "on": ons, "off": offs}
             if seeds_mode:
                 verdict, md, spread, note = verdict_seeds(direction, ons, offs)
-                row.update(verdict=verdict, diff=md, spread=spread, note=note)
+                row.update(verdict=verdict, diff=md, spread=spread, note=note, primary=metric_id in PRIMARY)
+                if metric_id in EVENTS:
+                    row["events"] = [EVENTS[metric_id](b.view()) for b in on_built + off_built]
+                    if min(row["events"]) < MIN_EVENTS:
+                        row.update(verdict="not distinguishable", note=f"fewer than {MIN_EVENTS} events in a run")
             else:
                 def units(builts):
                     out = []
@@ -924,6 +961,9 @@ def render(result):
     out.append(f"- gateway threshold: {result['gate_threshold']}")
     for note in result["notes"]:
         out.append(f"- {note}")
+    if result["mode"] == "seeds":
+        out.append("- **bold** = primary metric, carries the verdict of its hypothesis. With 3 + 3 runs about 1 in 10 "
+                   "rows separates by chance, so expect 0 to 1 false hits among the primaries and several in the context rows.")
     if result["caution"]:
         out.append("")
         out.append("> " + result["caution"])
@@ -935,8 +975,12 @@ def render(result):
             out.append("| metric | better when | on (min/med/max) | off (min/med/max) | mean diff | spread | verdict |")
             out.append("|---|---|---|---|---|---|---|")
             for r in hyp["rows"]:
+                note = r["note"]
+                if "events" in r:
+                    note = (note + ", " if note else "") + "events per run " + "/".join(str(n) for n in r["events"])
+                verdict = f"**{r['verdict']}**" if r["primary"] else f"context: {r['verdict']}"
                 out.append(f"| {r['label']} | {r['direction']} | {spread_text(r['on'])} | {spread_text(r['off'])} | "
-                           f"{fmt(r['diff'])} | {fmt(r['spread'])} | {r['verdict']}{' (' + r['note'] + ')' if r['note'] else ''} |")
+                           f"{fmt(r['diff'])} | {fmt(r['spread'])} | {verdict}{' (' + note + ')' if note else ''} |")
         else:
             out.append("| metric | better when | on | off | diff | 95% interval | samples on/off | verdict |")
             out.append("|---|---|---|---|---|---|---|---|")
@@ -969,6 +1013,10 @@ def main(argv=None):
         off_runs = [Run(p) for p in args.off]
     except OSError as exc:
         print(f"cannot read log: {exc}", file=sys.stderr)
+        return 2
+    wrong = [w for w in [check_variant(r, "on") for r in on_runs] + [check_variant(r, "off") for r in off_runs] if w]
+    if wrong:
+        print("wrong side: " + "; ".join(wrong), file=sys.stderr)
         return 2
     for run in on_runs + off_runs:
         if not run.events:
