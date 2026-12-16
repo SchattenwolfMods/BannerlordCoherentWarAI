@@ -294,7 +294,7 @@ namespace CoherentWarAI.Behaviors
                 string role = isMarshal ? "MARSHAL" : attacks ? "attacks" : fixedRoles ? "defends" : "no role";
 
                 bool news = WarAiLog.IsNewDecision(DayFeatures.Posture, lord.StringId, role, null, out DecisionObservation seen);
-                if (attacks)
+                if (attacks || (!fixedRoles && seen.Previous == "MARSHAL"))
                 {
                     // Whether the doctrine's choice of who leads moved: a new post or a lost one.
                     WarAiLog.Decided(DayFeatures.Marshal, news && (isMarshal || seen.Previous == "MARSHAL"));

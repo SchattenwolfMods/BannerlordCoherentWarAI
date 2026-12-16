@@ -53,7 +53,11 @@ namespace CoherentWarAI.Settings
                 if (PostureDefaultMigration.ResetsSavedOn(saved))
                 {
                     // As bytes: SaveFileString adds a byte order mark, which MCM cannot parse.
-                    FileHelper.SaveFile(SavedFile(), new UTF8Encoding(false).GetBytes(PostureDefaultMigration.Migrate(saved)));
+                    SaveResult result = FileHelper.SaveFile(SavedFile(), new UTF8Encoding(false).GetBytes(PostureDefaultMigration.Migrate(saved)));
+                    if (result != SaveResult.Success)
+                    {
+                        WarAiLog.Write("Settings", "the saved settings file could not be updated: " + result);
+                    }
                 }
             }
             catch (Exception exception)
