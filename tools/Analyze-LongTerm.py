@@ -10,6 +10,9 @@ per hypothesis; ``--json FILE`` also writes the numbers.
 To compare another pair, e.g. posture off against the mod defaults, name what each side must carry:
 ``--on-variant noposture --off-variant on``; the tables then still call the two sides on and off.
 
+Many variants at once (the ablation per feature group): ``--ablation`` with the logs of on, off and every other
+variant, in any order; the variant is read from the log. Rows: ``ABLATION_METRICS``.
+
 Standard library only. Logs of unequal length (a crash): the common span (shortest log) is compared and
 said so. Verdicts per metric (direction table ``DIRECTION``):
 
@@ -1007,16 +1010,133 @@ def render(result):
     return "\n".join(out) + "\n"
 
 
+# The rows of the ablation table, fixed before the runs (ticket T-0632): the first two carry the answer.
+ABLATION_METRICS = ("h5.defend_share", "h6.others_react_share", "h6.owner_react_share", "p6.created", "h2.relieved_share",
+                    "h2.core_losses", "h1.owner_changes", "h3.gate_mean", "p5.field_own")
+
+
+def variant_of(run):
+    """Variant named by the 'lt1 start' lines; None when there is none or they disagree."""
+    names = {item.get("variant") for item in run.events.get("start", [])}
+    return names.pop() if len(names) == 1 else None
+
+
+def separated(a, b):
+    """-1 / 1 when every value of a lies below / above every value of b, else 0. Needs 3 values per side."""
+    a = [x for x in a if x is not None]
+    b = [x for x in b if x is not None]
+    if len(a) < 3 or len(b) < 3:
+        return 0
+    return -1 if max(a) < min(b) else 1 if min(a) > max(b) else 0
+
+
+def gap_share(values, start, end):
+    """How far the median of values has moved from the median of start to that of end (1 = all the way); None without a gap."""
+    sides = [[x for x in side if x is not None] for side in (values, start, end)]
+    if not all(sides):
+        return None
+    mid, first, last = (statistics.median(side) for side in sides)
+    return (mid - first) / (last - first) if last != first else None
+
+
+def analyze_ablation(runs, gate=0.20):
+    """One row per variant and metric. A variant 'only-*' is read from off (what does this group alone do?), every
+    other one from on (what comes back when this group is missing?)."""
+    CONFIG["gate"] = gate
+    common = min(r.span for r in runs)
+    groups = defaultdict(list)
+    for run in runs:
+        groups[variant_of(run)].append(run.build(common))
+    labels = {m[0]: (m[1], m[2]) for _, metrics in HYPOTHESES for m in metrics}
+    order = ["off"] + sorted(v for v in groups if v.startswith("only-")) \
+        + sorted(v for v in groups if v not in ("on", "off") and not v.startswith("only-")) + ["on"]
+    result = {"common_span_days": common, "gate_threshold": gate, "runs": {v: len(groups[v]) for v in order}, "metrics": []}
+    for metric_id in ABLATION_METRICS:
+        label, fn = labels[metric_id]
+        values = {v: [fn(b.view()) for b in groups[v]] for v in order}
+        rows = []
+        for v in order:
+            base, goal = ("off", "on") if v.startswith("only-") else ("on", "off")
+            row = {"variant": v, "values": values[v]}
+            if metric_id in EVENTS:
+                row["events"] = [EVENTS[metric_id](b.view()) for b in groups[v]]
+            if v not in ("on", "off"):
+                row.update(base=base, gap_share=gap_share(values[v], values[base], values[goal]),
+                           separated=separated(values[v], values[base]))
+            rows.append(row)
+        result["metrics"].append({"id": metric_id, "label": label, "on_off_separated": separated(values["on"], values["off"]),
+                                  "rows": rows})
+    return result
+
+
+def render_ablation(result):
+    out = ["# Long-term ablation: which feature group moves the result", "",
+           f"- common span: {result['common_span_days']:.1f} days; runs per variant: "
+           + ", ".join(f"{v} {n}" for v, n in result["runs"].items()),
+           "- 'only-*' is compared with off (what does the group alone do), every other variant with on (what comes back "
+           "when the group is missing). Share of the gap: 100 % = the variant has moved all the way to the other side.",
+           "- 'yes' = no overlap between the runs of the variant and its base; with 3 + 3 runs that happens by chance in "
+           "about 1 of 10 rows, so a single 'yes' is a hint, not a proof."]
+    for metric in result["metrics"]:
+        note = "" if metric["on_off_separated"] else " (on and off overlap: no gap to explain)"
+        out += ["", f"## {metric['label']} [{metric['id']}]{note}", "",
+                "| variant | min / med / max | compared with | share of the gap | clear of the base |", "|---|---|---|---|---|"]
+        for r in metric["rows"]:
+            text = spread_text(r["values"])
+            if "events" in r and r["events"] and min(r["events"]) < MIN_EVENTS:
+                text += f" (fewer than {MIN_EVENTS} events in a run)"
+            if "base" in r:
+                part = "-" if r["gap_share"] is None or not metric["on_off_separated"] else f"{100 * r['gap_share']:.0f} %"
+                clear = {0: "no", -1: "yes, below", 1: "yes, above"}[r["separated"]]
+                out.append(f"| {r['variant']} | {text} | {r['base']} | {part} | {clear} |")
+            else:
+                out.append(f"| **{r['variant']}** | {text} | | | |")
+    return "\n".join(out) + "\n"
+
+
+def main_ablation(args):
+    try:
+        runs = [Run(p) for p in args.ablation]
+    except OSError as exc:
+        print(f"cannot read log: {exc}", file=sys.stderr)
+        return 2
+    unknown = [r.path for r in runs if variant_of(r) is None]
+    if unknown:
+        print("no single variant in: " + "; ".join(unknown), file=sys.stderr)
+        return 2
+    missing = {"on", "off"} - {variant_of(r) for r in runs}
+    if missing:
+        print("the ablation needs logs of " + " and ".join(sorted(missing)), file=sys.stderr)
+        return 2
+    result = analyze_ablation(runs, args.gate)
+    sys.stdout.write(render_ablation(result))
+    write_json(args.json, result)
+    return 0
+
+
+def write_json(path, result):
+    if path:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(result, handle, indent=1, default=lambda o: None)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--on", nargs="+", required=True, help="harness.log files of the on variant")
-    parser.add_argument("--off", nargs="+", required=True, help="harness.log files of the off variant")
+    parser.add_argument("--on", nargs="+", help="harness.log files of the on variant")
+    parser.add_argument("--off", nargs="+", help="harness.log files of the off variant")
+    parser.add_argument("--ablation", nargs="+", help="harness.log files of any variants, on and off included; replaces --on/--off")
     parser.add_argument("--on-variant", default="on", help="variant the --on logs must carry, e.g. noposture")
     parser.add_argument("--off-variant", default="off", help="variant the --off logs must carry, e.g. on")
     parser.add_argument("--json", help="write the numbers to this file")
     parser.add_argument("--gate", type=float, default=0.20, help="gateway score threshold (default 0.20)")
     parser.add_argument("--seed", type=int, default=12345, help="seed of the bootstrap/permutation tests")
     args = parser.parse_args(argv)
+    if args.ablation:
+        if args.on or args.off:
+            parser.error("--ablation replaces --on and --off")
+        return main_ablation(args)
+    if not args.on or not args.off:
+        parser.error("give --on and --off, or --ablation")
     try:
         on_runs = [Run(p) for p in args.on]
         off_runs = [Run(p) for p in args.off]
@@ -1033,9 +1153,7 @@ def main(argv=None):
         return 2
     result = analyze(on_runs, off_runs, args.gate, args.seed)
     sys.stdout.write(render(result))
-    if args.json:
-        with open(args.json, "w", encoding="utf-8") as handle:
-            json.dump(result, handle, indent=1, default=lambda o: None)
+    write_json(args.json, result)
     return 0
 
 

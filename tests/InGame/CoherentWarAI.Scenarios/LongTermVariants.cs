@@ -4,7 +4,12 @@ using System.Collections.Generic;
 namespace CoherentWarAI.Scenarios
 {
     /// <summary>Which CoherentWarAI configuration a long-term run (T-0632) exercises.</summary>
-    public enum LongTermVariant { None, On, Off, NoDrill, NoPosture, NoDoctrine, NoPostureNoDoctrine }
+    public enum LongTermVariant
+    {
+        None, On, Off, NoDrill, NoPosture, NoDoctrine, NoPostureNoDoctrine,
+        OnlyPosture, OnlyDoctrine, OnlyOrders, OnlyScoring, OnlyFiefs, OnlyBandits,
+        NoOrders, NoScoring, NoFiefs, NoBandits
+    }
 
     /// <summary>
     /// Engine-free helpers of the long-term variants: picks the variant from the text of the harness
@@ -12,12 +17,77 @@ namespace CoherentWarAI.Scenarios
     /// </summary>
     public static class LongTermVariants
     {
-        public const string OnId = "coherentwarai.longterm-on";
-        public const string OffId = "coherentwarai.longterm-off";
-        public const string NoDrillId = "coherentwarai.longterm-nodrill";
-        public const string NoPostureId = "coherentwarai.longterm-noposture";
-        public const string NoDoctrineId = "coherentwarai.longterm-nodoctrine";
-        public const string NoPostureNoDoctrineId = "coherentwarai.longterm-noposture-nodoctrine";
+        public const string IdPrefix = "coherentwarai.longterm-";
+
+        // The feature groups of the ablation (T-0632). Every switch that can change what a lord or a garrison does
+        // is in exactly one group; the others only show or report something.
+        private static readonly string[] Posture = { "EnableDefensivePosture" };
+        private static readonly string[] Doctrine = { "EnableMarshalDoctrine" };
+        private static readonly string[] Orders = { "EnableChainOfCommand", "EnableNavalOrders" };
+        private static readonly string[] Bandits = { "EnableBanditHunting" };
+
+        private static readonly string[] Scoring =
+        {
+            "EnableTargetDeGreed", "CountNearbyDefenders", "EnableCommitmentHysteresis", "EnableCoordination", "EnableEnemyFocus",
+            "EnableDistractionExploit", "EnableSightingNetwork", "EnableScoutSkill", "EnableKnowledgeWeight"
+        };
+
+        private static readonly string[] Fiefs =
+        {
+            "EnableGarrisonThreatAwareness", "EnableBorderDrill", "EnableGuardPatrols", "EnableChokepointAnalysis", "EnableGatewayDefense"
+        };
+
+        private static readonly Dictionary<LongTermVariant, Definition> Table = new Dictionary<LongTermVariant, Definition>
+        {
+            { LongTermVariant.On, Without("on") },
+            { LongTermVariant.Off, Only("off") },
+            { LongTermVariant.NoDrill, Without("nodrill", new[] { "EnableBorderDrill" }) },
+            { LongTermVariant.NoPosture, Without("noposture", Posture) },
+            { LongTermVariant.NoDoctrine, Without("nodoctrine", Doctrine) },
+            { LongTermVariant.NoPostureNoDoctrine, Without("noposture-nodoctrine", Posture, Doctrine) },
+            { LongTermVariant.OnlyPosture, Only("only-posture", Posture) },
+            { LongTermVariant.OnlyDoctrine, Only("only-doctrine", Doctrine) },
+            { LongTermVariant.OnlyOrders, Only("only-orders", Orders) },
+            { LongTermVariant.OnlyScoring, Only("only-scoring", Scoring) },
+            { LongTermVariant.OnlyFiefs, Only("only-fiefs", Fiefs) },
+            { LongTermVariant.OnlyBandits, Only("only-bandits", Bandits) },
+            { LongTermVariant.NoOrders, Without("noorders", Orders) },
+            { LongTermVariant.NoScoring, Without("noscoring", Scoring) },
+            { LongTermVariant.NoFiefs, Without("nofiefs", Fiefs) },
+            { LongTermVariant.NoBandits, Without("nobandits", Bandits) },
+        };
+
+        /// <summary>Every feature at the default of the code except the named switches.</summary>
+        private static Definition Without(string name, params string[][] groups)
+        {
+            return new Definition(name, true, groups);
+        }
+
+        /// <summary>Every feature off except the named switches.</summary>
+        private static Definition Only(string name, params string[][] groups)
+        {
+            return new Definition(name, false, groups);
+        }
+
+        private sealed class Definition
+        {
+            public Definition(string name, bool startsFromOn, string[][] groups)
+            {
+                Name = name;
+                StartsFromOn = startsFromOn;
+                Switches = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string[] group in groups)
+                {
+                    Switches.UnionWith(group);
+                }
+            }
+
+            public string Name { get; }
+
+            public bool StartsFromOn { get; }
+
+            public HashSet<string> Switches { get; }
+        }
 
         /// <summary>
         /// Variant named by the <c>health=</c> line of a run.cfg text (comma-separated scenario ids, first
@@ -59,30 +129,26 @@ namespace CoherentWarAI.Scenarios
 
         public static LongTermVariant FromId(string id)
         {
-            switch (id)
+            foreach (KeyValuePair<LongTermVariant, Definition> pair in Table)
             {
-                case OnId: return LongTermVariant.On;
-                case OffId: return LongTermVariant.Off;
-                case NoDrillId: return LongTermVariant.NoDrill;
-                case NoPostureId: return LongTermVariant.NoPosture;
-                case NoDoctrineId: return LongTermVariant.NoDoctrine;
-                case NoPostureNoDoctrineId: return LongTermVariant.NoPostureNoDoctrine;
-                default: return LongTermVariant.None;
+                if (IdPrefix + pair.Value.Name == id)
+                {
+                    return pair.Key;
+                }
             }
+
+            return LongTermVariant.None;
+        }
+
+        public static string Id(LongTermVariant variant)
+        {
+            return IdPrefix + Name(variant);
         }
 
         public static string Name(LongTermVariant variant)
         {
-            switch (variant)
-            {
-                case LongTermVariant.On: return "on";
-                case LongTermVariant.Off: return "off";
-                case LongTermVariant.NoDrill: return "nodrill";
-                case LongTermVariant.NoPosture: return "noposture";
-                case LongTermVariant.NoDoctrine: return "nodoctrine";
-                case LongTermVariant.NoPostureNoDoctrine: return "noposture-nodoctrine";
-                default: return "none";
-            }
+            Definition definition;
+            return Table.TryGetValue(variant, out definition) ? definition.Name : "none";
         }
 
         /// <summary>The detailed decision log: off for the comparisons with on (what players get), on otherwise.</summary>
@@ -92,8 +158,9 @@ namespace CoherentWarAI.Scenarios
         }
 
         /// <summary>
-        /// A feature switch: every Enable* and Show* bool except EnableLogging and EnableNavalCrashGuard, which
-        /// stays on in every variant so that a run survives the War Sails party AI.
+        /// A feature switch: CountNearbyDefenders (not on the MCM page, but it changes target scores) and every
+        /// Enable* and Show* bool except EnableLogging and EnableNavalCrashGuard, which stays on in every variant
+        /// so that a run survives the War Sails party AI.
         /// </summary>
         public static bool IsSwitch(string name)
         {
@@ -102,27 +169,20 @@ namespace CoherentWarAI.Scenarios
                 return false;
             }
 
-            return name.StartsWith("Enable", StringComparison.Ordinal) || name.StartsWith("Show", StringComparison.Ordinal);
+            return name == "CountNearbyDefenders" || name.StartsWith("Enable", StringComparison.Ordinal) || name.StartsWith("Show", StringComparison.Ordinal);
         }
 
         /// <summary>Value a switch must have in the variant; <paramref name="codeDefault"/> is the default of the code.</summary>
         public static bool ExpectedSwitch(LongTermVariant variant, string name, bool codeDefault)
         {
-            switch (variant)
+            Definition definition;
+            if (!Table.TryGetValue(variant, out definition))
             {
-                case LongTermVariant.Off:
-                    return false;
-                case LongTermVariant.NoDrill:
-                    return name == "EnableBorderDrill" ? false : codeDefault;
-                case LongTermVariant.NoPosture:
-                    return name == "EnableDefensivePosture" ? false : codeDefault;
-                case LongTermVariant.NoDoctrine:
-                    return name == "EnableMarshalDoctrine" ? false : codeDefault;
-                case LongTermVariant.NoPostureNoDoctrine:
-                    return name == "EnableDefensivePosture" || name == "EnableMarshalDoctrine" ? false : codeDefault;
-                default:
-                    return codeDefault;
+                return codeDefault;
             }
+
+            bool named = definition.Switches.Contains(name);
+            return definition.StartsFromOn != named && codeDefault;
         }
 
         /// <summary>Names of the bool switches that differ from the expectation; empty when the variant is in force.</summary>

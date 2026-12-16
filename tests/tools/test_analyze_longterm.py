@@ -226,5 +226,53 @@ class CliTests(unittest.TestCase):
             self.assertEqual(AL.main(args + ["--on-variant", "noposture", "--off-variant", "on"]), 0)
 
 
+class AblationTests(unittest.TestCase):
+    @staticmethod
+    def run_of(variant, losses):
+        lines = [L("start", day=0, variant=variant)] + town_map() + [L("total", day=84)]
+        lines += [L("owner", day=1 + n, fief="C2", **{"from": "b", "to": "a"}, detail="BySiege", class0="core", class_loser="core")
+                  for n in range(losses)]
+        return AL.Run(variant, lines)
+
+    def rows(self, runs, metric_id):
+        result = AL.analyze_ablation(runs)
+        metric = [m for m in result["metrics"] if m["id"] == metric_id][0]
+        return {r["variant"]: r for r in metric["rows"]}, result
+
+    def test_every_metric_of_the_table_exists(self):
+        known = {m[0] for _, metrics in AL.HYPOTHESES for m in metrics}
+        self.assertEqual(set(AL.ABLATION_METRICS) - known, set())
+
+    def test_only_is_read_from_off_and_without_from_on(self):
+        runs = [self.run_of(v, n) for v, counts in
+                {"off": (9, 10, 11), "on": (0, 1, 2), "only-a": (4, 5, 6), "nob": (1, 3, 4)}.items() for n in counts]
+        rows, result = self.rows(runs, "h1.owner_changes")
+        self.assertEqual(result["runs"], {"off": 3, "only-a": 3, "nob": 3, "on": 3})
+        self.assertEqual((rows["only-a"]["base"], rows["only-a"]["separated"]), ("off", -1))
+        self.assertAlmostEqual(rows["only-a"]["gap_share"], 5 / 9)
+        self.assertEqual((rows["nob"]["base"], rows["nob"]["separated"]), ("on", 0))
+        self.assertAlmostEqual(rows["nob"]["gap_share"], 2 / 9)
+        text = AL.render_ablation(result)
+        self.assertIn("| only-a | 4 / 5 / 6 | off | 56 % | yes, below |", text)
+
+    def test_no_gap_gives_no_share(self):
+        self.assertIsNone(AL.gap_share([1.0], [2.0], [2.0]))
+        self.assertIsNone(AL.gap_share([None], [1.0], [2.0]))
+        self.assertEqual(AL.separated([1.0, 2.0], [3.0, 4.0]), 0)
+
+    def test_cli_refuses_missing_sides_and_mixed_modes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "a.log")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("\n".join([L("start", day=0, variant="only-a"), L("total", day=21)]) + "\n")
+            self.assertEqual(AL.main(["--ablation", path]), 2)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(L("total", day=21) + "\n")
+            self.assertEqual(AL.main(["--ablation", path]), 2)
+            for args in (["--ablation", path, "--on", path], ["--on", path], []):
+                with self.assertRaises(SystemExit):
+                    AL.main(args)
+
+
 if __name__ == "__main__":
     unittest.main()
