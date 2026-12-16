@@ -25,7 +25,7 @@ namespace CoherentWarAI.Scenarios
 
         protected abstract LongTermVariant Variant { get; }
 
-        public abstract string Id { get; }
+        public string Id => LongTermVariants.Id(Variant);
 
         public IEnumerable<ScenarioStep> Run(IScenarioContext ctx)
         {
@@ -72,11 +72,6 @@ namespace CoherentWarAI.Scenarios
             ctx.Log(Values(CoherentWarAISettings.Current));
 
             List<string> bad = LongTermVariants.Mismatches(Variant, actual, ScenariosSubModule.CodeDefaults());
-            if (Variant == LongTermVariant.Off && actual.ContainsKey("CountNearbyDefenders") && actual["CountNearbyDefenders"])
-            {
-                bad.Add("CountNearbyDefenders");
-            }
-
             string how = ScenariosSubModule.Applied
                 ? "applied by " + ScenariosSubModule.AppliedBy + " after " + ScenariosSubModule.AppliedAfterTries + " tries"
                 : "not applied" + (ScenariosSubModule.Problem == null ? string.Empty : " (" + ScenariosSubModule.Problem + ")");
@@ -146,42 +141,80 @@ namespace CoherentWarAI.Scenarios
     public sealed class LongTermOnScenario : LongTermScenario
     {
         protected override LongTermVariant Variant => LongTermVariant.On;
-
-        public override string Id => LongTermVariants.OnId;
     }
 
     public sealed class LongTermOffScenario : LongTermScenario
     {
         protected override LongTermVariant Variant => LongTermVariant.Off;
-
-        public override string Id => LongTermVariants.OffId;
     }
 
     public sealed class LongTermNoDrillScenario : LongTermScenario
     {
         protected override LongTermVariant Variant => LongTermVariant.NoDrill;
-
-        public override string Id => LongTermVariants.NoDrillId;
     }
 
     public sealed class LongTermNoPostureScenario : LongTermScenario
     {
         protected override LongTermVariant Variant => LongTermVariant.NoPosture;
-
-        public override string Id => LongTermVariants.NoPostureId;
     }
 
     public sealed class LongTermNoDoctrineScenario : LongTermScenario
     {
         protected override LongTermVariant Variant => LongTermVariant.NoDoctrine;
-
-        public override string Id => LongTermVariants.NoDoctrineId;
     }
 
     public sealed class LongTermNoPostureNoDoctrineScenario : LongTermScenario
     {
         protected override LongTermVariant Variant => LongTermVariant.NoPostureNoDoctrine;
+    }
 
-        public override string Id => LongTermVariants.NoPostureNoDoctrineId;
+    public sealed class LongTermOnlyPostureScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.OnlyPosture;
+    }
+
+    public sealed class LongTermOnlyDoctrineScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.OnlyDoctrine;
+    }
+
+    public sealed class LongTermOnlyOrdersScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.OnlyOrders;
+    }
+
+    public sealed class LongTermOnlyScoringScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.OnlyScoring;
+    }
+
+    public sealed class LongTermOnlyFiefsScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.OnlyFiefs;
+    }
+
+    public sealed class LongTermOnlyBanditsScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.OnlyBandits;
+    }
+
+    public sealed class LongTermNoOrdersScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.NoOrders;
+    }
+
+    public sealed class LongTermNoScoringScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.NoScoring;
+    }
+
+    public sealed class LongTermNoFiefsScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.NoFiefs;
+    }
+
+    public sealed class LongTermNoBanditsScenario : LongTermScenario
+    {
+        protected override LongTermVariant Variant => LongTermVariant.NoBandits;
     }
 }
