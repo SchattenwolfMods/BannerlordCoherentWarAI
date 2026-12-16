@@ -80,7 +80,7 @@ namespace CoherentWarAI.Behaviors
         public static Posture GetPosture(MobileParty party)
         {
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
-            if (party == null || settings == null || !settings.EnableDefensivePosture)
+            if (party == null || settings == null || !settings.EnableFixedRoles)
             {
                 return Posture.Neutral;
             }
@@ -138,7 +138,7 @@ namespace CoherentWarAI.Behaviors
             // Marshal bookkeeping must not depend on the posture toggle: the army
             // model vetoes non-marshals, so an unappointed realm could never raise
             // an army again. Either feature keeps this running.
-            if (settings == null || (!settings.EnableDefensivePosture && !settings.EnableMarshalDoctrine))
+            if (settings == null || (!settings.EnableFixedRoles && !settings.EnableMarshalDoctrine))
             {
                 // Clear on the way out, or yesterday's appointments linger forever
                 // and keep those lords excluded from other duties.
@@ -169,7 +169,7 @@ namespace CoherentWarAI.Behaviors
                 AssignPostures(kingdom, settings, postures);
             }
 
-            if (settings.EnableDefensivePosture)
+            if (settings.EnableFixedRoles)
             {
                 PostureCarryOver.CarryInto(postures, _postures, party => KeepsPosture(party, settings));
             }
@@ -220,7 +220,7 @@ namespace CoherentWarAI.Behaviors
             {
                 Posture posture = PosturePlanner.DecidePosture(rank, aggressiveSlots);
                 MobileParty party = _candidates[rank];
-                if (settings.EnableDefensivePosture)
+                if (settings.EnableFixedRoles)
                 {
                     postures[party] = posture;
                     // Feeds the contention counter (AC13 / SPEC SS11.4): a party

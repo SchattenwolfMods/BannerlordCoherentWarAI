@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file. The format foll
   test campaigns realms defended more without the fixed roles: army time spent defending
   0.3 % -> 6.7 %, other lords reacting to a siege 34 % -> 62 % (medians of three 84-day
   runs). Switch it back on under Mod Options -> Coherent War AI -> "1. Defence first".
+  The MCM value was renamed to `EnableFixedRoles`, so saved settings files also take the
+  new default once; the first campaign start then logs "Lords defend by default: on -> off
+  (T-0632 default change)". All other saved values stay, and saves are not touched.
 - War situation window: with the fixed roles off, "Lords who may attack" counts every lord
   instead of none.
 - Decision log (T-0625): the detailed log is the default again until the public release (MCM

@@ -71,9 +71,9 @@ namespace CoherentWarAI.Tests
         [Fact]
         public void ThePostureIsOffByDefaultButItsOwnVariantStillSwitchesItOn()
         {
-            Assert.DoesNotContain("EnableDefensivePosture", OnIn(LongTermVariant.On));
+            Assert.DoesNotContain("EnableFixedRoles", OnIn(LongTermVariant.On));
             Assert.Equal(OnIn(LongTermVariant.On).OrderBy(n => n), OnIn(LongTermVariant.NoPosture).OrderBy(n => n));
-            Assert.Equal(new[] { "EnableDefensivePosture" }, OnIn(LongTermVariant.OnlyPosture));
+            Assert.Equal(new[] { "EnableFixedRoles" }, OnIn(LongTermVariant.OnlyPosture));
         }
 
         [Fact]

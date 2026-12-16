@@ -39,7 +39,7 @@ namespace CoherentWarAI.Behaviors
             // Restate it once the real values are in.
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
             WarAiLog.Write("Init", "Settings in effect. Target de-greed: " + settings.EnableTargetDeGreed
-                + ", defensive posture: " + settings.EnableDefensivePosture
+                + ", defensive posture: " + settings.EnableFixedRoles
                 + ", hysteresis: " + settings.EnableCommitmentHysteresis
                 + ", garrisons: " + settings.EnableGarrisonThreatAwareness
                 + ", route analysis: " + settings.EnableChokepointAnalysis

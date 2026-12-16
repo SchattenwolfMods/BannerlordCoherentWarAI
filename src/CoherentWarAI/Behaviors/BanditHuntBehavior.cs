@@ -260,7 +260,7 @@ namespace CoherentWarAI.Behaviors
             // that silently does nothing. Then an unoccupied lord is simply one
             // that was not released to attack.
             Posture posture = WarPostureBehavior.GetPosture(party);
-            bool countsAsDefensive = settings.EnableDefensivePosture
+            bool countsAsDefensive = settings.EnableFixedRoles
                 ? posture == Posture.Defensive
                 : posture != Posture.Aggressive;
 
