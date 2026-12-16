@@ -85,7 +85,8 @@ only for the main party's wage tooltips, so for garrisons the line (and the gold
 is shown in the defense panel, not in the clan finance screen. Both models read one helper
 (`CoherentBorderDrill`), so cost and benefit share their conditions. The XP bonus
 is added, not multiplied, because vanilla's garrison XP routine returns early when
-the bonus is not positive. The detailed log has one `[Drill]` line per drilling fief and day; the
+the bonus is not positive. The detailed log writes a `[Drill]` line when a fief's drill starts or moves between the
+light, firm and hard band (the days it holds are counted in the day summary); the
 compact log counts the grants and summarises them weekly (see "Decision log" below).
 
 #### Defense panel (G3)
@@ -185,13 +186,22 @@ objectives. State is derived, never persisted - the mod is add/remove safe.
   new or changed; `DecisionTracker` (bounded, reset per campaign) counts repeats, ignoring drifting
   numbers. Posture: one kingdom line a day, ending in `; marshals: <heroes|none>`, and a
   `MARSHAL|attacks|defends` line only when a lord's role changes. Gateway table: only when its
-  members change. Each daily tick writes a `day summary` section (`[Contention]` plus one `[Day]`
-  line per switched-on feature: decisions, how many new or changed, results, or `0 today`; counters
-  in `DaySummary`/`DayFeatures`). `[UI]` lines log open, close (button, key, Esc) and clicks of the
+  members change. The `day summary` section is written at the end of the daily tick chain
+  (`DaySummaryBehavior`, registered first so it runs last) and once more, marked partial, when the game
+  ends: `[Contention]`, one `[Day]` line per switched-on feature (decisions, how many new or changed,
+  results, or `0 today`; counters in `DaySummary`/`DayFeatures`), one `[Day]` line with the means of the
+  score factors (`FactorMeans`) and one `[Day] baseline <realm>` line per realm (the odds it typically
+  fights at, the input of the overkill damping). Counters of features the engine ticks per settlement
+  or party land in the block of the pass after their tick. An order is written again when its
+  recipient's role (attacker, marshal, defender) changed, and an order that ends (expired, dropped)
+  writes a line and is forgotten. `[UI]` lines log open, close (button, key, Esc) and clicks of the
   defense panel and war situation window and the MCM recall button. `LogRotationPolicy` caps a file
   at 10 MB: the full file becomes `CoherentWarAI.part1.log`, a new file starts with the header and
-  repeats the open decisions; at the next start the previous session becomes `.previous.log`. All
-  writes stay on the main thread. `tools/Check-CommandLog.ps1` and `tools/Compare-Ac25a.ps1` read
+  repeats the open decisions; at the next start the previous session becomes `.previous.log`. Target
+  scoring may run on the campaign AI's background thread, so the buffer, the day counters and the
+  trackers behind `WarAiLog` are guarded by one lock (`WarAiLog.Gate`, in-memory work only); the
+  file is written outside it, by one flusher at a time, and a failed rotation (file held open by a
+  tail tool) keeps appending to the current file and retries after another megabyte. `tools/Check-CommandLog.ps1` and `tools/Compare-Ac25a.ps1` read
   this format and the older one; the `[Init]` lines end in `, detailed log: True`. Nothing is
   collected for the weekly summary. The test rig switches it on for every campaign
   (`tests/InGame/README.md`); `Check-CommandLog.ps1` stops with one message on a log whose `[Init]`

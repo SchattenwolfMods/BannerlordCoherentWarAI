@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using CoherentWarAI.Logic;
 using CoherentWarAI.Settings;
 
@@ -13,14 +14,26 @@ namespace CoherentWarAI.Diagnostics
     /// default - the weights ship as conservative starting points, not tuned
     /// values, and tuning them blind is guesswork.
     ///
-    /// Buffered: campaign AI runs on the main thread and target scoring is called
-    /// hundreds of times an hour, so nothing touches the disk until a flush.
+    /// Buffered: target scoring is called hundreds of times an hour, so nothing touches
+    /// the disk until a flush.
+    ///
+    /// Threads: the campaign AI may score on a background thread, so everything the scoring
+    /// path touches (the buffer, the counters and trackers behind <see cref="Gate"/>) is
+    /// guarded by that one lock, held only for in-memory work. The file is written outside it,
+    /// by one flusher at a time (<c>IoGate</c>); a flush that the buffer threshold triggers does
+    /// not wait for a flush that is already running.
     /// </summary>
     public static class WarAiLog
     {
         private const int FlushThreshold = 400;
 
-        private static readonly List<string> Buffer = new List<string>();
+        /// <summary>The one lock for the buffer and every counter or tracker the scoring path can reach. In-memory work only.</summary>
+        internal static readonly object Gate = new object();
+
+        private static readonly object IoGate = new object();
+        private static List<string> Buffer = new List<string>();
+        private static readonly FactorMeans DayFactors = new FactorMeans();
+        private static readonly List<string> DayNotes = new List<string>();
         private static readonly ErrorOnceGate ReportedErrors = new ErrorOnceGate();
         private static readonly ChangeGate ChangeGates = new ChangeGate();
         private static readonly LogDigest WeekDigest = new LogDigest();
@@ -69,7 +82,8 @@ namespace CoherentWarAI.Diagnostics
 
         /// <summary>
         /// What the detailed log tells apart: a decision that repeats unchanged is counted, one
-        /// that is new or changed gets its line. Main thread only.
+        /// that is new or changed gets its line. Callers other than <see cref="IsNews"/> and
+        /// <see cref="IsNewDecision"/> (which lock) stay on the main thread.
         /// </summary>
         public static DecisionTracker Decisions => DecisionLog;
 
@@ -87,18 +101,36 @@ namespace CoherentWarAI.Diagnostics
         /// </summary>
         public static bool IsNews(string key, string value)
         {
-            if (!Diagnostics)
+            lock (Gate)
             {
-                return ChangeGates.Changed(key, value);
+                if (!Diagnostics)
+                {
+                    return ChangeGates.Changed(key, value);
+                }
+                return DecisionLog.Observe(FeatureOf(key), key, value, null).IsNews;
             }
-            return DecisionLog.Observe(FeatureOf(key), key, value, null).IsNews;
         }
 
         /// <summary>Makes the next value for <paramref name="key"/> count as news again (see <see cref="IsNews"/>).</summary>
         public static void Forget(string key)
         {
-            ChangeGates.Forget(key);
-            DecisionLog.Forget(FeatureOf(key), key);
+            lock (Gate)
+            {
+                ChangeGates.Forget(key);
+                DecisionLog.Forget(FeatureOf(key), key);
+            }
+        }
+
+        /// <summary>
+        /// Makes the next decision for <paramref name="subject"/> of <paramref name="feature"/> count as
+        /// new again (see <see cref="IsNewDecision"/>): call it when the thing the line was about ended.
+        /// </summary>
+        public static void ForgetDecision(string feature, string subject)
+        {
+            lock (Gate)
+            {
+                DecisionLog.Forget(feature, subject);
+            }
         }
 
         /// <summary>
@@ -109,8 +141,11 @@ namespace CoherentWarAI.Diagnostics
         /// </summary>
         public static bool IsNewDecision(string feature, string subject, string decision, string reason, out DecisionObservation seen)
         {
-            seen = DecisionLog.Observe(feature, subject, decision, reason);
-            return seen.IsNews;
+            lock (Gate)
+            {
+                seen = DecisionLog.Observe(feature, subject, decision, reason);
+                return seen.IsNews;
+            }
         }
 
         /// <summary>Adds to a counter of the daily summary; nothing unless the detailed log is on.</summary>
@@ -118,7 +153,10 @@ namespace CoherentWarAI.Diagnostics
         {
             if (Diagnostics && Enabled)
             {
-                DayTally.Add(feature, counter, amount);
+                lock (Gate)
+                {
+                    DayTally.Add(feature, counter, amount);
+                }
             }
         }
 
@@ -127,7 +165,10 @@ namespace CoherentWarAI.Diagnostics
         {
             if (Diagnostics && Enabled)
             {
-                DayTally.Set(feature, counter, value);
+                lock (Gate)
+                {
+                    DayTally.Set(feature, counter, value);
+                }
             }
         }
 
@@ -136,8 +177,23 @@ namespace CoherentWarAI.Diagnostics
         {
             if (Diagnostics && Enabled)
             {
-                DayTally.Decided(feature, changed);
+                lock (Gate)
+                {
+                    DayTally.Decided(feature, changed);
+                }
             }
+        }
+
+        /// <summary>Takes one more observation of a score factor into the day's means (detailed log only). Callers hold <see cref="Gate"/>.</summary>
+        internal static void ObserveFactor(string factor, float value)
+        {
+            DayFactors.Add(factor, value);
+        }
+
+        /// <summary>Adds a ready line (<c>[Day]</c>) to the end of today's summary block. Callers hold <see cref="Gate"/>.</summary>
+        internal static void NoteDay(string line)
+        {
+            DayNotes.Add(line);
         }
 
         private static string FeatureOf(string key)
@@ -172,14 +228,22 @@ namespace CoherentWarAI.Diagnostics
         /// <summary>Starts a fresh log for this session.</summary>
         public static void Start()
         {
-            // A previous campaign in this process must not leak its state into this log.
-            ChangeGates.Clear();
-            WeekDigest.Clear();
-            DecisionLog.Clear();
-            DayTally.Clear();
-            _header = new List<string>();
-            _continuations = 0;
-            InitLines.Clear();
+            // A previous campaign in this process must not leak its state into this log. Lines
+            // that were written before the header (the main menu has no log yet) must not
+            // reach the new file ahead of it either.
+            lock (Gate)
+            {
+                ChangeGates.Clear();
+                WeekDigest.Clear();
+                DecisionLog.Clear();
+                DayTally.Clear();
+                DayFactors.Clear();
+                DayNotes.Clear();
+                Buffer = new List<string>();
+                _header = new List<string>();
+                _continuations = 0;
+                InitLines.Clear();
+            }
 
             if (!Enabled)
             {
@@ -190,7 +254,10 @@ namespace CoherentWarAI.Diagnostics
             // rest of the process - whatever locked the file may well be gone.
             _failed = false;
             // Each session's log reports each fault cause once on its own.
-            ReportedErrors.Reset();
+            lock (Gate)
+            {
+                ReportedErrors.Reset();
+            }
 
             try
             {
@@ -247,23 +314,28 @@ namespace CoherentWarAI.Diagnostics
             }
 
             string line = "[" + category + "] " + message;
-            Buffer.Add(line);
-            if (category == "Init")
+            bool full;
+            lock (Gate)
             {
-                // Kept for a later log file: the check tools read the configuration from these lines.
-                InitLines.Add(line);
-                if (InitLines.Count > 6)
+                Buffer.Add(line);
+                if (category == "Init")
                 {
-                    InitLines.RemoveAt(0);
+                    // Kept for a later log file: the check tools read the configuration from these lines.
+                    InitLines.Add(line);
+                    if (InitLines.Count > 6)
+                    {
+                        InitLines.RemoveAt(0);
+                    }
                 }
+                full = Buffer.Count >= FlushThreshold;
             }
 
-            // Growth is bounded here: the buffer is written out and cleared as soon
-            // as it reaches the threshold, and a failed write disables logging
-            // outright rather than letting lines accumulate.
-            if (Buffer.Count >= FlushThreshold)
+            // Growth is bounded here: the buffer is written out as soon as it reaches the
+            // threshold (a flush already running takes it with the next write), and a failed
+            // write disables logging outright rather than letting lines accumulate.
+            if (full)
             {
-                Flush();
+                FlushCore(false);
             }
         }
 
@@ -334,8 +406,11 @@ namespace CoherentWarAI.Diagnostics
             {
                 return;
             }
-            _header = new List<string>(lines);
-            Buffer.AddRange(_header);
+            lock (Gate)
+            {
+                _header = new List<string>(lines);
+                Buffer.AddRange(_header);
+            }
         }
 
         /// <summary>Replaces the header a later part starts with, after a setting changed. Writes nothing itself.</summary>
@@ -343,7 +418,10 @@ namespace CoherentWarAI.Diagnostics
         {
             if (Enabled && !_failed && _path != null)
             {
-                _header = new List<string>(lines);
+                lock (Gate)
+                {
+                    _header = new List<string>(lines);
+                }
             }
         }
 
@@ -371,32 +449,60 @@ namespace CoherentWarAI.Diagnostics
             Write("UI", date + ": " + window + ": " + what);
         }
 
-        /// <summary>Opens today's summary section; the counters follow in <see cref="EndDaySummary"/>. Detailed log only.</summary>
-        public static void BeginDaySummary()
+        /// <summary>
+        /// Opens today's summary section; the counters follow in <see cref="EndDaySummary"/>.
+        /// Detailed log only. <paramref name="partial"/> marks the block written when the game
+        /// ends, which covers only the part of the day since the last full one.
+        /// </summary>
+        public static void BeginDaySummary(bool partial = false)
         {
             if (Diagnostics)
             {
-                Section(GameDate() + " - day summary");
+                string date;
+                try
+                {
+                    date = GameDate();
+                }
+                catch (Exception)
+                {
+                    // At the end of a session the campaign may already be gone.
+                    date = "end of session";
+                }
+                Section(date + " - day summary" + (partial ? " (partial, the game ended)" : string.Empty));
             }
         }
 
         /// <summary>
         /// Writes one line per switched-on feature (decisions, how many were new or changed, the
-        /// most telling results; "0 today" when it did nothing) and starts the next day's
-        /// counters. Without the detailed log it only drops what was collected.
+        /// most telling results; "0 today" when it did nothing), the means of the score factors
+        /// and the per-realm baselines, and starts the next day's counters. Without the detailed
+        /// log it only drops what was collected.
         /// </summary>
         public static void EndDaySummary()
         {
-            List<DecisionTally> tallies = DecisionLog.TakeDayTally();
-            if (Diagnostics && Enabled && !_failed && _path != null)
+            List<string> lines = null;
+            lock (Gate)
             {
-                CoherentWarAISettings settings = CoherentWarAISettings.Current;
-                foreach (string line in DayTally.Lines(DayFeatures.All, feature => DayFeatures.IsOn(settings, feature), tallies))
+                List<DecisionTally> tallies = DecisionLog.TakeDayTally();
+                if (Diagnostics && Enabled && !_failed && _path != null)
+                {
+                    CoherentWarAISettings settings = CoherentWarAISettings.Current;
+                    lines = DayTally.Lines(DayFeatures.All, feature => DayFeatures.IsOn(settings, feature), tallies);
+                    lines.Add(DayFactors.Line());
+                    lines.AddRange(DayNotes);
+                }
+                DayTally.Clear();
+                DayFactors.Clear();
+                DayNotes.Clear();
+            }
+
+            if (lines != null)
+            {
+                foreach (string line in lines)
                 {
                     Write("Day", line);
                 }
             }
-            DayTally.Clear();
         }
 
         /// <summary>
@@ -409,7 +515,12 @@ namespace CoherentWarAI.Diagnostics
         /// </summary>
         public static void ErrorOnce(string site, Exception exception)
         {
-            if (!ReportedErrors.IsFirst(site, exception))
+            bool first;
+            lock (Gate)
+            {
+                first = ReportedErrors.IsFirst(site, exception);
+            }
+            if (!first)
             {
                 return;
             }
@@ -435,8 +546,11 @@ namespace CoherentWarAI.Diagnostics
             {
                 return;
             }
-            Buffer.Add(string.Empty);
-            Buffer.Add("=== " + heading + " ===");
+            lock (Gate)
+            {
+                Buffer.Add(string.Empty);
+                Buffer.Add("=== " + heading + " ===");
+            }
         }
 
         /// <summary>A heading only the detailed (diagnostics) log carries.</summary>
@@ -450,38 +564,90 @@ namespace CoherentWarAI.Diagnostics
 
         /// <summary>
         /// Pushes buffered lines to disk. When they would take the file past the size cap, the
-        /// file first becomes the part file and a new one starts with the session header.
+        /// file first becomes the part file and a new one starts with the session header; when
+        /// that move fails (a tail tool holds the file open) the lines are appended to the
+        /// current file and the move is tried again after a megabyte more.
         /// </summary>
         public static void Flush()
         {
-            if (_failed || _path == null || Buffer.Count == 0)
+            FlushCore(true);
+        }
+
+        private static void FlushCore(bool wait)
+        {
+            if (_failed || _path == null)
+            {
+                return;
+            }
+
+            if (wait)
+            {
+                Monitor.Enter(IoGate);
+            }
+            else if (!Monitor.TryEnter(IoGate))
             {
                 return;
             }
 
             try
             {
-                long pending = 0;
-                foreach (string line in Buffer)
+                // Swapped, not copied: scoring threads go on adding to a fresh list while this one is written.
+                List<string> lines;
+                lock (Gate)
                 {
-                    pending += Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+                    if (Buffer.Count == 0)
+                    {
+                        return;
+                    }
+                    lines = Buffer;
+                    Buffer = new List<string>();
                 }
 
-                if (Rotation.ShouldRotate(pending))
+                try
                 {
-                    Rotate();
-                }
+                    long pending = 0;
+                    foreach (string line in lines)
+                    {
+                        pending += Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+                    }
 
-                File.AppendAllLines(_path, Buffer, Encoding.UTF8);
-                Rotation.Added(pending);
-            }
-            catch (Exception)
-            {
-                _failed = true;
+                    if (Rotation.ShouldRotate(pending))
+                    {
+                        try
+                        {
+                            Rotate();
+                        }
+                        catch (Exception exception)
+                        {
+                            // Keep appending to the current file: the log must not go silent for the rest of the session.
+                            Rotation.RotationFailed();
+                            ReportRotationFailure(exception);
+                        }
+                    }
+
+                    File.AppendAllLines(_path, lines, Encoding.UTF8);
+                    Rotation.Added(pending);
+                }
+                catch (Exception)
+                {
+                    _failed = true;
+                }
             }
             finally
             {
-                Buffer.Clear();
+                Monitor.Exit(IoGate);
+            }
+        }
+
+        private static void ReportRotationFailure(Exception exception)
+        {
+            try
+            {
+                TaleWorlds.Library.Debug.Print("[CoherentWarAI] log rotation failed, appending to the current file and trying again later: " + exception.Message);
+            }
+            catch (Exception)
+            {
+                // Reporting the failure must not become one.
             }
         }
 
@@ -489,34 +655,58 @@ namespace CoherentWarAI.Diagnostics
         /// Moves the full file to the part file (replacing an older part, so the newest one to
         /// two caps' worth of lines survive) and starts a fresh file with the session header.
         /// Every repeating decision is announced once more, so each file reads on its own.
+        /// Throws when the full file cannot be moved; nothing is changed then.
         /// </summary>
         private static void Rotate()
         {
             string part = LogRotationPolicy.PartPath(_path);
+            List<string> header;
+            List<string> init;
+            int fileNumber;
+            lock (Gate)
+            {
+                header = new List<string>(_header);
+                init = new List<string>(InitLines);
+                fileNumber = _continuations + 2;
+            }
+
             if (File.Exists(part))
             {
                 File.Delete(part);
             }
             File.Move(_path, part);
 
-            _continuations++;
+            lock (Gate)
+            {
+                _continuations++;
+                DecisionLog.ForgetAll();
+            }
+
             List<string> lines = new List<string>
             {
                 "CoherentWarAI log - continued " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                "[Session] log file " + (_continuations + 1) + ": the size cap of " + (Rotation.CapBytes / (1024 * 1024))
+                "[Session] log file " + fileNumber + ": the size cap of " + (Rotation.CapBytes / (1024 * 1024))
                     + " MB was reached, the file before this one is " + Path.GetFileName(part) + " (older ones are gone)"
             };
-            lines.AddRange(_header);
-            lines.AddRange(InitLines);
-            File.WriteAllLines(_path, lines, Encoding.UTF8);
+            lines.AddRange(header);
+            lines.AddRange(init);
 
-            long bytes = Encoding.UTF8.GetPreamble().Length;
-            foreach (string line in lines)
+            long bytes = 0;
+            try
             {
-                bytes += Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+                File.WriteAllLines(_path, lines, Encoding.UTF8);
+                bytes = Encoding.UTF8.GetPreamble().Length;
+                foreach (string line in lines)
+                {
+                    bytes += Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+                }
+            }
+            catch (Exception exception)
+            {
+                // The append that follows creates the file; it then lacks the header only.
+                ReportRotationFailure(exception);
             }
             Rotation.StartedFile(bytes);
-            DecisionLog.ForgetAll();
         }
     }
 }

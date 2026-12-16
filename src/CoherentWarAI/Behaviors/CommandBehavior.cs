@@ -753,14 +753,19 @@ namespace CoherentWarAI.Behaviors
                     if (WarAiLog.Diagnostics)
                     {
                         // The same lord is sent to the same port again every day: only a new or
-                        // changed order (other port, other issuer) gets a line, repeats are counted.
+                        // changed order (other port, other issuer, or the lord's role changed
+                        // since the last line) gets a line, repeats are counted. The role is part
+                        // of the signature so that a defender who became an attacker or marshal
+                        // while his order was re-confirmed shows up, which tools/Check-CommandLog.ps1
+                        // (AC26) needs to see.
                         WarAiLog.Count(DayFeatures.Naval, DayFeatures.Issued);
+                        string role = RecipientRole(party, lord);
                         if (WarAiLog.IsNewDecision(DayFeatures.Naval, lord.StringId,
-                            "patrol near " + anchorSettlement.Name, "ordered by " + holder.StringId, out _))
+                            "patrol near " + anchorSettlement.Name + ", recipient is " + role, "ordered by " + holder.StringId, out _))
                         {
                             WarAiLog.Write("Command", string.Format(
-                                "{0} orders {1} to patrol ({2:F0}, {3:F0}) near {4}",
-                                WarAiLog.HeroRef(holder), WarAiLog.HeroRef(lord), dispatchPosition.x, dispatchPosition.y, anchorSettlement.Name));
+                                "{0} orders {1} to patrol ({2:F0}, {3:F0}) near {4}, recipient is {5}",
+                                WarAiLog.HeroRef(holder), WarAiLog.HeroRef(lord), dispatchPosition.x, dispatchPosition.y, anchorSettlement.Name, role));
                         }
                     }
                     else if (WarAiLog.Summarizing)
@@ -769,6 +774,42 @@ namespace CoherentWarAI.Behaviors
                     }
                 }
             }
+        }
+
+        /// <summary>The recipient's role today for the order line: marshal, attacker (aggressive posture or Offense holder) or defender.</summary>
+        private static string RecipientRole(MobileParty party, Hero lord)
+        {
+            if (WarPostureBehavior.IsMarshal(party))
+            {
+                return "marshal";
+            }
+            return WarPostureBehavior.GetPosture(party) == Posture.Aggressive || HoldsDomain(lord, Domain.Offense) ? "attacker" : "defender";
+        }
+
+        /// <summary>
+        /// One line (detailed log) when an order ends without being replaced - who, which order, why -
+        /// and the lord's order signature is forgotten, so the same order given again later is new
+        /// again and not mistaken for a repeat. Never throws.
+        /// </summary>
+        private static void LogOrderEnded(Hero lord, Order order, string why)
+        {
+            if (!WarAiLog.Diagnostics || !WarAiLog.Enabled)
+            {
+                return;
+            }
+            try
+            {
+                Settlement anchor = string.IsNullOrEmpty(order.TargetSettlementId) ? null : Settlement.Find(order.TargetSettlementId);
+                WarAiLog.Write("Command", string.Format(
+                    "order for {0} ended: {1} ({2} {3} near {4}, ordered by {5})",
+                    WarAiLog.HeroRef(lord), why, order.IsNaval ? "naval" : "land", order.Verb.ToString().ToLowerInvariant(),
+                    anchor != null ? anchor.Name.ToString() : order.TargetSettlementId, order.IssuerId));
+            }
+            catch (Exception exception)
+            {
+                WarAiLog.ErrorOnce("Command.LogOrderEnded", exception);
+            }
+            WarAiLog.ForgetDecision(DayFeatures.Naval, lord.StringId);
         }
 
         private void OnHourlyTick()
@@ -821,6 +862,7 @@ namespace CoherentWarAI.Behaviors
                 WarAiLog.Count(DayFeatures.Naval, DayFeatures.Expired, expired.Count);
                 foreach (DomainKey<Hero> key in expired)
                 {
+                    LogOrderEnded(key.Owner, _orders[key], "expired (its lifetime is over)");
                     ReleaseCommandHold(key, _orders[key]);
                     _orders.Remove(key);
                 }
@@ -840,6 +882,9 @@ namespace CoherentWarAI.Behaviors
                 MobileParty party = lord.PartyBelongedTo;
                 if (party == null || !party.IsActive || party.LeaderHero != lord)
                 {
+                    LogOrderEnded(lord, order, "dropped (the lord has no active party of his own any more)");
+                    WarAiLog.Count(DayFeatures.Naval, DayFeatures.Dropped);
+                    WarAiLog.Decided(DayFeatures.Naval, true);
                     if (toRemove == null)
                     {
                         toRemove = new List<DomainKey<Hero>>();
@@ -900,6 +945,8 @@ namespace CoherentWarAI.Behaviors
                                 lord.Name, anchor != null ? anchor.Name.ToString() : order.TargetSettlementId, verdict));
                             WarAiLog.Count(DayFeatures.Naval, DayFeatures.Dropped);
                             WarAiLog.Decided(DayFeatures.Naval, true);
+                            // The next order for this lord is a new one, not a repeat of the one just dropped.
+                            WarAiLog.ForgetDecision(DayFeatures.Naval, lord.StringId);
                         }
                         else if (WarAiLog.Summarizing)
                         {

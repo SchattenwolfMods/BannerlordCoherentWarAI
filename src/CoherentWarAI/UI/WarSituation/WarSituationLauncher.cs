@@ -116,9 +116,13 @@ namespace CoherentWarAI.UI.WarSituation
             {
                 ScreenBase screen = ScreenManager.TopScreen;
                 CoherentWarAISettings settings = CoherentWarAISettings.Current;
-                if (!(screen is MapScreen) || settings == null || !settings.EnableWarSituationWindow
-                    || WarSituationSnapshotBuilder.PlayerRealm() == null)
+                string refused = !(screen is MapScreen) ? "the map is not the top screen"
+                    : settings == null || !settings.EnableWarSituationWindow ? "the window is switched off in the settings"
+                    : WarSituationSnapshotBuilder.PlayerRealm() == null ? "the player leads no realm"
+                    : null;
+                if (refused != null)
                 {
+                    LogNotOpened(refused);
                     return;
                 }
 
@@ -126,6 +130,7 @@ namespace CoherentWarAI.UI.WarSituation
                 WarSituationSnapshot snapshot = WarSituationSnapshotBuilder.Build();
                 if (snapshot == null)
                 {
+                    LogNotOpened("the war situation could not be read");
                     InformationManager.DisplayMessage(new InformationMessage(
                         new TextObject("{=CWAI_WsUnavailable}The war situation is not available right now.").ToString()));
                     return;
@@ -163,6 +168,16 @@ namespace CoherentWarAI.UI.WarSituation
                 WarAiLog.ErrorOnce("WarSituation.Open", exception);
                 Close();
             }
+        }
+
+        /// <summary>A key press that opened nothing is still a line in the detailed log, with the reason.</summary>
+        private static void LogNotOpened(string reason)
+        {
+            if (_openWay == "key")
+            {
+                WarAiLog.Ui("war situation window", "key pressed, nothing opened: " + reason);
+            }
+            _openWay = DefaultOpenWay;
         }
 
         /// <summary>Per-frame hook (SubModule tick): Esc or the window key closes the window.</summary>

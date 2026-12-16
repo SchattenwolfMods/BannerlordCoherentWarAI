@@ -399,11 +399,10 @@ else {
 # AC13 (Slice 1) / AC23 (Slice 2a) - the contention counter reports 0 AND is
 # provably alive. Contract (COMMAND-SLICE-2A.md AC23, tightened 2026-09-16):
 #   * WarAiStats.FlushContention always writes one line, zero or not.
-#   * It runs at the START of WarPostureBehavior's daily tick, so each line
-#     reports the PREVIOUS in-game day and may land in the next day's bucket;
-#     the last observed day is therefore usually not flushed yet.
-#   * The very first line in a file comes from the forced launch tick in
-#     OnSessionLaunched and legitimately reads "tracked 0 parties".
+#   * It runs in the day summary at the END of the daily tick chain (DaySummaryBehavior), so
+#     each line reports the counters since the previous day's summary; a game that ends
+#     mid-day writes one more, partial block.
+#   * The very first line in a file may legitimately read "tracked 0 parties".
 # Checks, order-independent on purpose:
 #   FAIL  any line not starting with "0 parties"
 #   FAIL  any "tracked 0" line other than the first line in the file
@@ -483,8 +482,9 @@ else {
 # kingdom line and write a "MARSHAL|attacks|defends: <hero>" line only when a lord's role
 # changes, so the attackers of a day are the marshals plus every lord whose last role line
 # (carried over from earlier days) is attacks or MARSHAL. A repeated order is likewise
-# written only once (the same lord sent to the same port), so a day without an order line
-# for a lord does not mean he had none.
+# written only once (the same lord sent to the same port while his role - attacker, marshal,
+# defender, named at the end of the line - stays the same), so a day without an order line
+# for a lord does not mean he had none; a role change writes the order line again.
 #
 # Holder -> kingdom is carried forward across days: AppointHolder only logs
 # "<kingdom> delegates <Domain> to <hero>" the day the holder actually

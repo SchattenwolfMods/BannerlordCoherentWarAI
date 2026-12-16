@@ -428,6 +428,38 @@ Describe 'Check-CommandLog on the newer posture format' {
         (Get-Row $json 'AC26').verdict | Should Be 'PASS'
     }
 
+    # The mod writes an order again when the recipient's role changed since its last line (T-0625), so a
+    # defender who became an attacker while his order was re-confirmed is visible to AC26.
+    It 'flags an order re-written for a lord who became an attacker since his last order line' {
+        $defenderOrder = '[Command] Aldric [id=lord_9] orders Dorn [id=lord_2] to patrol (10, 20) near Ostican, recipient is defender'
+        $attackerOrder = '[Command] Aldric [id=lord_9] orders Dorn [id=lord_2] to patrol (10, 20) near Ostican, recipient is attacker'
+        $lines = $head +
+            (Get-DaySummary 1 0) + '=== Year 1084, Summer 1 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" + $delegations + $defenderOrder +
+            (Get-DaySummary 2 18) + '=== Year 1084, Summer 2 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" +
+            '[Posture]   attacks: Dorn [id=lord_2] (strength 100, valor 1)' +
+            (Get-DaySummary 3 20) + '=== Year 1084, Summer 3 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" + $attackerOrder
+        $json = Join-Path $dir 'role-violation.json'
+        Invoke-Checker (Write-Log 'role-violation.log' $lines) 'WarSails' $json | Should Be 0
+        $row = Get-Row $json 'AC26'
+        $row.verdict | Should Not Be 'PASS'
+        $row.verdict | Should Be 'WARN - verify fallback'
+        $row.evidence | Should Match 'Summer 3'
+        $row.evidence | Should Match 'Dorn'
+    }
+
+    It 'passes when the re-written order names a lord who is a defender again' {
+        $defenderOrder = '[Command] Aldric [id=lord_9] orders Dorn [id=lord_2] to patrol (10, 20) near Ostican, recipient is defender'
+        $lines = $head +
+            (Get-DaySummary 1 0) + '=== Year 1084, Summer 1 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" + $delegations + $defenderOrder +
+            (Get-DaySummary 2 18) + '=== Year 1084, Summer 2 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" +
+            '[Posture]   attacks: Dorn [id=lord_2] (strength 100, valor 1)' +
+            (Get-DaySummary 3 20) + '=== Year 1084, Summer 3 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" +
+            '[Posture]   defends: Dorn [id=lord_2] (strength 100, valor 1) - was attacks' + $defenderOrder
+        $json = Join-Path $dir 'role-clean.json'
+        Invoke-Checker (Write-Log 'role-clean.log' $lines) 'WarSails' $json | Should Be 0
+        (Get-Row $json 'AC26').verdict | Should Be 'PASS'
+    }
+
     It 'reads a compact-switch marker in the new header like before' {
         $lines = @($head | ForEach-Object { $_ -replace 'detailed log: True', 'detailed log: False' }) + (Get-DaySummary 1 0)
         Invoke-Checker (Write-Log 'new-compact.log' $lines) 'WarSails' (Join-Path $dir 'new-compact.json') | Should Be 1

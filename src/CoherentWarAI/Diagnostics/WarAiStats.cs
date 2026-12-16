@@ -15,6 +15,10 @@ namespace CoherentWarAI.Diagnostics
     /// on every single target is probably mistuned.
     ///
     /// Reset and reported once a day.
+    ///
+    /// Thread safety: the scoring path calls the Record*/Observe* methods from the campaign AI's
+    /// background thread while the daily flush runs on the main thread, so every counter and the
+    /// per-realm ratios are touched under <see cref="WarAiLog.Gate"/> (in-memory work only).
     /// </summary>
     public static class WarAiStats
     {
@@ -155,7 +159,23 @@ namespace CoherentWarAI.Diagnostics
         /// <summary>Records one offensive target evaluation and what each weight did to it.</summary>
         public static void RecordScore(float overkill, float front, float coord, float strategy, bool floored)
         {
+            lock (WarAiLog.Gate)
+            {
+                RecordScoreLocked(overkill, front, coord, strategy, floored);
+            }
+        }
+
+        private static void RecordScoreLocked(float overkill, float front, float coord, float strategy, bool floored)
+        {
             _scored++;
+            if (WarAiLog.Diagnostics)
+            {
+                // The day's means tell whether a weight did anything on the whole; the counters below only count the cases.
+                WarAiLog.ObserveFactor("overkill", overkill);
+                WarAiLog.ObserveFactor("front", front);
+                WarAiLog.ObserveFactor("coordination", coord);
+                WarAiLog.ObserveFactor("focus", strategy);
+            }
 
             if (overkill < 0.999f)
             {
@@ -198,19 +218,25 @@ namespace CoherentWarAI.Diagnostics
         /// <summary>Records what the holdability judgement said about a conquest.</summary>
         public static void RecordHoldability(float bias)
         {
-            if (bias < 0.999f)
+            lock (WarAiLog.Gate)
             {
-                _salientPenalised++;
-            }
-            else if (bias > 1.001f)
-            {
-                _consolidationRewarded++;
+                if (bias < 0.999f)
+                {
+                    _salientPenalised++;
+                }
+                else if (bias > 1.001f)
+                {
+                    _consolidationRewarded++;
+                }
             }
         }
 
         public static void RecordHysteresisHold()
         {
-            _hysteresisHeld++;
+            lock (WarAiLog.Gate)
+            {
+                _hysteresisHeld++;
+            }
         }
 
         /// <summary>
@@ -220,28 +246,34 @@ namespace CoherentWarAI.Diagnostics
         /// </summary>
         public static void RecordRejectedTarget(bool wasPursuing, bool hadMemory, bool memoryStale, bool oddsTooBad)
         {
-            _rejected++;
-            if (wasPursuing)
+            lock (WarAiLog.Gate)
             {
-                _rejectedWhilePursuing++;
-            }
-            if (hadMemory)
-            {
-                _rejectedWithMemory++;
-            }
-            if (memoryStale)
-            {
-                _rejectedMemoryStale++;
-            }
-            if (oddsTooBad)
-            {
-                _rejectedOddsTooBad++;
+                _rejected++;
+                if (wasPursuing)
+                {
+                    _rejectedWhilePursuing++;
+                }
+                if (hadMemory)
+                {
+                    _rejectedWithMemory++;
+                }
+                if (memoryStale)
+                {
+                    _rejectedMemoryStale++;
+                }
+                if (oddsTooBad)
+                {
+                    _rejectedOddsTooBad++;
+                }
             }
         }
 
         public static void RecordGatewayDefence()
         {
-            _gatewayDefence++;
+            lock (WarAiLog.Gate)
+            {
+                _gatewayDefence++;
+            }
         }
 
         /// <summary>
@@ -276,7 +308,10 @@ namespace CoherentWarAI.Diagnostics
             {
                 return DefaultTypicalRatio;
             }
-            return Ratios.TryGetValue(faction, out RatioAccumulator acc) ? acc.Typical : DefaultTypicalRatio;
+            lock (WarAiLog.Gate)
+            {
+                return Ratios.TryGetValue(faction, out RatioAccumulator acc) ? acc.Typical : DefaultTypicalRatio;
+            }
         }
 
         /// <summary>
@@ -287,7 +322,10 @@ namespace CoherentWarAI.Diagnostics
         /// </summary>
         public static void ResetForNewCampaign()
         {
-            Ratios.Clear();
+            lock (WarAiLog.Gate)
+            {
+                Ratios.Clear();
+            }
         }
 
         /// <summary>Feeds one observation into that realm's running average.</summary>
@@ -298,32 +336,48 @@ namespace CoherentWarAI.Diagnostics
                 return;
             }
 
-            if (!Ratios.TryGetValue(faction, out RatioAccumulator acc))
+            lock (WarAiLog.Gate)
             {
-                acc = new RatioAccumulator();
-                Ratios[faction] = acc;
-            }
+                if (!Ratios.TryGetValue(faction, out RatioAccumulator acc))
+                {
+                    acc = new RatioAccumulator();
+                    Ratios[faction] = acc;
+                }
 
-            acc.Sum += ourStrength / defenderStrength;
-            acc.Count++;
+                acc.Sum += ourStrength / defenderStrength;
+                acc.Count++;
+            }
         }
 
         public static void RecordDefenceCorrection()
         {
-            _defenceCorrected++;
+            lock (WarAiLog.Gate)
+            {
+                _defenceCorrected++;
+            }
         }
 
         public static void RecordPursuitHeld()
         {
-            _pursuitHeld++;
+            lock (WarAiLog.Gate)
+            {
+                _pursuitHeld++;
+            }
         }
 
         /// <summary>Records that a target looked better because its owner was busy elsewhere.</summary>
         public static void RecordExposure(float exposure)
         {
-            if (exposure > 1.001f)
+            lock (WarAiLog.Gate)
             {
-                _exposureExploited++;
+                if (WarAiLog.Diagnostics)
+                {
+                    WarAiLog.ObserveFactor("exposure", exposure);
+                }
+                if (exposure > 1.001f)
+                {
+                    _exposureExploited++;
+                }
             }
         }
 
@@ -334,23 +388,36 @@ namespace CoherentWarAI.Diagnostics
         /// </summary>
         public static void RecordKnowledge(float knowledge)
         {
-            _knowledgeJudged++;
-
-            if (knowledge < 0.999f)
+            lock (WarAiLog.Gate)
             {
-                _knowledgeDamped++;
+                _knowledgeJudged++;
+                if (WarAiLog.Diagnostics)
+                {
+                    WarAiLog.ObserveFactor("knowledge", knowledge);
+                }
+
+                if (knowledge < 0.999f)
+                {
+                    _knowledgeDamped++;
+                }
             }
         }
 
         public static void RecordSightings(int active, int settlementsWarned)
         {
-            _activeSightings = active;
-            _settlementsWarned = settlementsWarned;
+            lock (WarAiLog.Gate)
+            {
+                _activeSightings = active;
+                _settlementsWarned = settlementsWarned;
+            }
         }
 
         public static void RecordBanditHunts(int count)
         {
-            _banditHunts += count;
+            lock (WarAiLog.Gate)
+            {
+                _banditHunts += count;
+            }
         }
 
         /// <summary>
@@ -365,39 +432,53 @@ namespace CoherentWarAI.Diagnostics
             // the same "nothing to report" early return.
             FlushContention();
 
-            if (!WarAiLog.Enabled)
+            lock (WarAiLog.Gate)
             {
-                Reset();
-                return;
-            }
+                if (!WarAiLog.Enabled)
+                {
+                    Reset();
+                    return;
+                }
 
-            if (WarAiLog.Diagnostics)
-            {
-                FeedDaySummary();
-                Reset();
-                return;
-            }
+                if (WarAiLog.Diagnostics)
+                {
+                    FeedDaySummary();
+                    Reset();
+                    return;
+                }
 
-            if (_scored == 0)
-            {
-                Reset();
-                return;
-            }
+                if (_scored == 0)
+                {
+                    Reset();
+                    return;
+                }
 
-            // The compact log keeps the day's tally for the weekly summary; the
-            // counters are reset below in either mode.
-            WarAiLog.Digest.AddEffectDay(_scored, _floorHit, _overkillDamped, _knowledgeDamped,
-                _pursuitHeld, _hysteresisHeld, _defenceCorrected);
-            Reset();
+                // The compact log keeps the day's tally for the weekly summary; the
+                // counters are reset below in either mode.
+                WarAiLog.Digest.AddEffectDay(_scored, _floorHit, _overkillDamped, _knowledgeDamped,
+                    _pursuitHeld, _hysteresisHeld, _defenceCorrected);
+                Reset();
+            }
         }
 
         /// <summary>
         /// Files the day's counters under the features of the daily summary. Read on the main
-        /// thread at the day's end; the scoring path that fills them runs on the AI thread.
+        /// thread at the day's end, under <see cref="WarAiLog.Gate"/>; the scoring path that fills
+        /// them runs on the AI thread.
         /// </summary>
         private static void FeedDaySummary()
         {
             DaySummary day = WarAiLog.Day;
+
+            // Each realm's baseline: the odds it typically fights at, which the overkill damping
+            // measures "overwhelming" from. It moves slowly (see Reset), so it is written every day.
+            foreach (KeyValuePair<IFaction, RatioAccumulator> pair in Ratios)
+            {
+                if (pair.Key != null)
+                {
+                    WarAiLog.NoteDay(LogFigures.Baseline(pair.Key.Name.ToString(), pair.Value.Typical));
+                }
+            }
 
             day.Add(DayFeatures.Degreed, DaySummary.Decisions, _scored);
             day.Add(DayFeatures.Degreed, DayFeatures.Overkill, _overkillDamped);

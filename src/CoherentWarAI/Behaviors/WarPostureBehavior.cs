@@ -126,15 +126,7 @@ namespace CoherentWarAI.Behaviors
         {
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
 
-            // Diagnostics are their own feature with their own switch: the counters
-            // are fed by target scoring, which runs regardless of what happens
-            // below, so they must be reported and reset even when nothing here does.
-            // The detailed log writes the day's feature lines under their own heading.
-            WarAiLog.BeginDaySummary();
-            WarAiStats.FlushDaily();
-            NavalInitiativeGuardModel.FlushDaily();
-            WarAiLog.EndDaySummary();
-            WarAiLog.Flush();
+            // The day summary is written by DaySummaryBehavior at the end of this tick chain.
 
             // The Offense holders this pass publishes replace yesterday's wholesale,
             // whatever happens below: a realm skipped today, or a pass that does not
