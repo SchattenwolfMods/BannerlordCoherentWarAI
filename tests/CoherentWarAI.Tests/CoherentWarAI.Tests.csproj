@@ -61,7 +61,6 @@
     <Compile Include="..\..\src\CoherentWarAI\Logic\DaySummary.cs" Link="Logic\DaySummary.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Settings\CoherentWarAISettings.cs" Link="Settings\CoherentWarAISettings.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Diagnostics\ErrorOnceGate.cs" Link="Diagnostics\ErrorOnceGate.cs" />
-    <Compile Include="..\..\src\CoherentWarAI\Settings\CoherentWarAISettings.cs" Link="Settings\CoherentWarAISettings.cs" />
     <Compile Include="..\InGame\CoherentWarAI.Scenarios\LongTermVariants.cs" Link="Scenarios\LongTermVariants.cs" />
   </ItemGroup>
 
