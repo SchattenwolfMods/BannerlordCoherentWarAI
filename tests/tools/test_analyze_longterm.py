@@ -253,12 +253,18 @@ class AblationTests(unittest.TestCase):
         self.assertEqual((rows["nob"]["base"], rows["nob"]["separated"]), ("on", 0))
         self.assertAlmostEqual(rows["nob"]["gap_share"], 2 / 9)
         text = AL.render_ablation(result)
-        self.assertIn("| only-a | 4 / 5 / 6 | off | 56 % | yes, below |", text)
+        self.assertIn("| only-a | 4 / 5 / 6 | off | 56 % | yes, below (better) |", text)
 
     def test_no_gap_gives_no_share(self):
         self.assertIsNone(AL.gap_share([1.0], [2.0], [2.0]))
         self.assertIsNone(AL.gap_share([None], [1.0], [2.0]))
-        self.assertEqual(AL.separated([1.0, 2.0], [3.0, 4.0]), 0)
+        self.assertIsNone(AL.separated([1.0, 2.0], [3.0, 4.0]))
+
+    def test_few_runs_are_not_called_an_overlap(self):
+        runs = [self.run_of("off", 9), self.run_of("on", 1), self.run_of("only-a", 5)]
+        text = AL.render_ablation(AL.analyze_ablation(runs))
+        self.assertNotIn("overlap: no gap", text)
+        self.assertIn("| only-a | 5 | off | 50 % | fewer than 3 runs |", text)
 
     def test_cli_refuses_missing_sides_and_mixed_modes(self):
         with tempfile.TemporaryDirectory() as tmp:
