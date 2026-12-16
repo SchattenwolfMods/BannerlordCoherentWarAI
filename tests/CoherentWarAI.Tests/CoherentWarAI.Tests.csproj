@@ -55,6 +55,11 @@
     <Compile Include="..\..\src\CoherentWarAI\Logic\WriteContentionLedger.cs" Link="Logic\WriteContentionLedger.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ChangeGate.cs" Link="Logic\ChangeGate.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\LogDigest.cs" Link="Logic\LogDigest.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\DecisionTracker.cs" Link="Logic\DecisionTracker.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\LogRotationPolicy.cs" Link="Logic\LogRotationPolicy.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\SettingsSnapshot.cs" Link="Logic\SettingsSnapshot.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\DaySummary.cs" Link="Logic\DaySummary.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Settings\CoherentWarAISettings.cs" Link="Settings\CoherentWarAISettings.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Diagnostics\ErrorOnceGate.cs" Link="Diagnostics\ErrorOnceGate.cs" />
   </ItemGroup>
 

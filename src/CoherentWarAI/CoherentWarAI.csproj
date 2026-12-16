@@ -143,6 +143,10 @@
     <Compile Include="Logic\WriteContentionLedger.cs" />
     <Compile Include="Logic\ChangeGate.cs" />
     <Compile Include="Logic\LogDigest.cs" />
+    <Compile Include="Logic\DecisionTracker.cs" />
+    <Compile Include="Logic\LogRotationPolicy.cs" />
+    <Compile Include="Logic\SettingsSnapshot.cs" />
+    <Compile Include="Logic\DaySummary.cs" />
     <Compile Include="Models\CoherentArmyManagementModel.cs" />
     <Compile Include="Diagnostics\ErrorOnceGate.cs" />
     <Compile Include="Diagnostics\WarAiLog.cs" />
