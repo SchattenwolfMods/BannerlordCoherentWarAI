@@ -295,6 +295,8 @@ namespace CoherentWarAI.UI.DefensePanel
                     try
                     {
                         DefensePanelBehavior.SetPlayerPatrolEnabled(_settlement, value);
+                        WarAiLog.Ui("defense panel", "patrol toggle at " + _settlement.Name + " switched " + (value ? "on" : "off"));
+                        WarAiLog.Count(DayFeatures.DefensePanel, DayFeatures.Clicks);
                     }
                     catch (Exception exception)
                     {

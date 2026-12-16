@@ -57,6 +57,7 @@ namespace CoherentWarAI
                 WarAiLog.VerboseScoring = settings.VerboseScoreLogging;
                 WarAiLog.Diagnostics = settings.DetailedDecisionLog;
                 WarAiLog.Start();
+                SessionHeader.Write();
                 WarAiLog.Write("Init", "CoherentWarAI active. Target de-greed: " + settings.EnableTargetDeGreed
                     + ", defensive posture: " + settings.EnableDefensivePosture
                     + ", hysteresis: " + settings.EnableCommitmentHysteresis

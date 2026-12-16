@@ -80,12 +80,13 @@ overrides of the vanilla decision models:
 - **Tuning and diagnostics:** all weights and toggles are in the in-game settings
   menu (MCM v5); an outcome log and a mod log record what the AI did. If the mod's
   own logic throws, the vanilla result is used instead and one error line per cause
-  is written to the log. The log is compact by default (outcomes, changes, weekly
-  summaries and errors; aimed at well under 50 KB per 30 game days, where the detailed
-  format needs several hundred KB).
-  Switch on "Detailed decision log" under Diagnostics for every decision as its own line
-  (needed for tuning and for the `tools/` check scripts); "Write a decision log" off
-  writes no file at all.
+  is written to the log. Until the public release the log is the detailed proof log: a
+  session header (version, git commit, game version, every setting), one line per new or
+  changed decision (repeats are only counted), a daily summary with one line per feature
+  ("0 today" when it did nothing) and a `[UI]` line per open, close and click in the mod's
+  windows; at most 10 MB per file, two files per session. Switch off "Detailed decision log"
+  under Diagnostics for the compact log (outcomes, changes, weekly summaries and errors);
+  "Write a decision log" off writes no file at all.
 
 Each slice can be toggled off, and every weight has a no-op parameter shape, so a
 disabled or partially built feature is a no-op rather than a regression (the

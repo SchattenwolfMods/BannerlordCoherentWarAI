@@ -18,13 +18,13 @@ and `TestRig.Harness.dll` from that folder and copies its own DLL, PDB and `SubM
 ## Detailed log is forced on
 
 The rig's suites (`tools/Check-CommandLog.ps1`, `tools/Compare-Ac25a.ps1`) parse the detailed decision log (daily tables, every
-order), which the mod only writes with the MCM switch "Detailed decision log" on; by default it writes the compact log.
+order), which the mod writes with the MCM switch "Detailed decision log" on (the default until the public release; since T-0625 with a session header, a day summary block, marshals on the posture line and role lines only on change; the tools read it and the older format).
 `ScenariosSubModule` therefore sets `CoherentWarAIMcmSettings.Instance.DetailedDecisionLog = true` in memory (never saved to the
 MCM file) in `OnBeforeInitialModuleScreenSetAsRoot`, with a retry on the application tick until the MCM page exists. That is before the harness starts the
 campaign (it does so from its own application tick, after arming itself in the initial state), so it is also before
 CoherentWarAI's `InitializeGameStarter` copies the page into the settings the log reads. The `[Init]` lines then end in
-`detailed log: True`. The long-term variants `coherentwarai.longterm-on`, `-off`, `-noposture*` and `-nodoctrine` (T-0632, below) keep the compact default
-log, `-nodrill` writes the detailed one; use `-on` to see what players get. Do not feed such a log to the check scripts: `Check-CommandLog.ps1` stops with
+`detailed log: True`. The long-term variants `coherentwarai.longterm-on`, `-off`, `-noposture*` and `-nodoctrine` (T-0632, below) keep the compact
+log (check their `[Init]` line: with the new default they only stay compact if they switch it off), `-nodrill` writes the detailed one; use `-on` to see what players get. Do not feed such a log to the check scripts: `Check-CommandLog.ps1` stops with
 exit 1 on a log whose `[Init]` line says `detailed log: False`.
 
 ## Scenarios

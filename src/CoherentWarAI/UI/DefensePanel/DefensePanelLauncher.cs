@@ -40,6 +40,8 @@ namespace CoherentWarAI.UI.DefensePanel
         private static bool _loadedCategory;
         private static bool _lockedTime;
         private static CampaignTimeControlMode _previousTimeMode;
+        private const string DefaultCloseWay = "other: game end, screen change or error";
+        private static string _closeWay = DefaultCloseWay;
 
         public static bool IsOpen => _layer != null;
 
@@ -73,7 +75,7 @@ namespace CoherentWarAI.UI.DefensePanel
                 _loadedCategory = category != null && !category.IsLoaded;
                 _category = UIResourceManager.LoadSpriteCategory(SpriteCategoryName);
 
-                _viewModel = new DefensePanelVM(settlement, snapshot, Close);
+                _viewModel = new DefensePanelVM(settlement, snapshot, CloseFromButton);
                 _layer = new GauntletLayer(LayerName, LayerOrder, true);
                 _layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All);
                 _layer.Input.RegisterHotKeyCategory(HotKeyManager.GetCategory("GenericPanelGameKeyCategory"));
@@ -82,6 +84,8 @@ namespace CoherentWarAI.UI.DefensePanel
                 screen.AddLayer(_layer);
                 _screen = screen;
                 _movie = _layer.LoadMovie(MovieName, _viewModel);
+                WarAiLog.Ui("defense panel", "opened at " + settlement.Name + " (menu option)");
+                WarAiLog.Count(DayFeatures.DefensePanel, DayFeatures.Opened);
 
                 // Time stays stopped while the panel is open; restored on close.
                 Campaign campaign = Campaign.Current;
@@ -132,6 +136,7 @@ namespace CoherentWarAI.UI.DefensePanel
         /// </summary>
         public static void CloseFromEscape()
         {
+            _closeWay = "Esc";
             Close();
             try
             {
@@ -143,12 +148,20 @@ namespace CoherentWarAI.UI.DefensePanel
             }
         }
 
+        /// <summary>What the panel's Close button does; separate from <see cref="Close"/> so the log can tell the ways apart.</summary>
+        public static void CloseFromButton()
+        {
+            _closeWay = "button";
+            Close();
+        }
+
         /// <summary>
         /// Every teardown step runs in its own try so one failure cannot leave the time lock,
         /// the sprite category or the view model behind.
         /// </summary>
         public static void Close()
         {
+            bool wasOpen = _layer != null;
             // Time first: a stuck lock freezes the whole campaign.
             Guarded("DefensePanel.Close.Time", () =>
             {
@@ -199,6 +212,13 @@ namespace CoherentWarAI.UI.DefensePanel
             _category = null;
             _loadedCategory = false;
             _lockedTime = false;
+
+            if (wasOpen)
+            {
+                WarAiLog.Ui("defense panel", "closed (" + _closeWay + ")");
+                WarAiLog.Count(DayFeatures.DefensePanel, DayFeatures.Closed);
+            }
+            _closeWay = DefaultCloseWay;
         }
 
         private static void Guarded(string key, Action step)

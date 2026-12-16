@@ -74,6 +74,9 @@ namespace CoherentWarAI.Behaviors
                 // A log holding both kinds cannot be judged as either; Check-CommandLog.ps1 looks for this line.
                 WarAiLog.Write("Init", "Detailed log switched: " + detailed);
             }
+
+            // A setting changed in the options menu mid-game is logged with its old value.
+            SessionHeader.LogChanges();
         }
     }
 }

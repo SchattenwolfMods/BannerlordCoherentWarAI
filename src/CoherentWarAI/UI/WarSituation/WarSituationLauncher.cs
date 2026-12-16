@@ -42,6 +42,10 @@ namespace CoherentWarAI.UI.WarSituation
         private static bool _lockedTime;
         private static CampaignTimeControlMode _previousTimeMode;
         private static int _changedInFrame = -1;
+        private const string DefaultOpenWay = "direct call";
+        private const string DefaultCloseWay = "other: game end, screen change or error";
+        private static string _openWay = DefaultOpenWay;
+        private static string _closeWay = DefaultCloseWay;
         private static string _parsedKeyName;
         private static InputKey _parsedKey = InputKey.Invalid;
 
@@ -87,10 +91,12 @@ namespace CoherentWarAI.UI.WarSituation
             }
             if (_layer != null)
             {
+                _closeWay = "key";
                 Close();
             }
             else
             {
+                _openWay = "key";
                 Open();
             }
         }
@@ -129,7 +135,7 @@ namespace CoherentWarAI.UI.WarSituation
                 _loadedCategory = category != null && !category.IsLoaded;
                 _category = UIResourceManager.LoadSpriteCategory(SpriteCategoryName);
 
-                _viewModel = new WarSituationVM(snapshot, Close);
+                _viewModel = new WarSituationVM(snapshot, CloseFromButton);
                 _layer = new GauntletLayer(LayerName, LayerOrder, true);
                 _layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All);
                 _layer.Input.RegisterHotKeyCategory(HotKeyManager.GetCategory("GenericPanelGameKeyCategory"));
@@ -139,6 +145,8 @@ namespace CoherentWarAI.UI.WarSituation
                 _screen = screen;
                 _movie = _layer.LoadMovie(MovieName, _viewModel);
                 _changedInFrame = Utilities.EngineFrameNo;
+                WarAiLog.Ui("war situation window", "opened (" + _openWay + ")");
+                WarAiLog.Count(DayFeatures.WarSituation, DayFeatures.Opened);
 
                 // Time stays stopped while the window is open; restored on close.
                 Campaign campaign = Campaign.Current;
@@ -175,6 +183,7 @@ namespace CoherentWarAI.UI.WarSituation
                 // The player left the realm while the window was open: nothing to show any more (AK5).
                 if (WarSituationSnapshotBuilder.PlayerRealm() == null)
                 {
+                    _closeWay = "player left the realm";
                     Close();
                     return;
                 }
@@ -203,6 +212,7 @@ namespace CoherentWarAI.UI.WarSituation
         /// </summary>
         public static void CloseFromEscape()
         {
+            _closeWay = "Esc";
             Close();
             try
             {
@@ -212,6 +222,13 @@ namespace CoherentWarAI.UI.WarSituation
             {
                 WarAiLog.ErrorOnce("WarSituation.ClearKeys", exception);
             }
+        }
+
+        /// <summary>What the window's Close button does; separate from <see cref="Close"/> so the log can tell the ways apart.</summary>
+        public static void CloseFromButton()
+        {
+            _closeWay = "button";
+            Close();
         }
 
         /// <summary>Every teardown step runs in its own try so one failure cannot leave the time lock behind.</summary>
@@ -272,6 +289,14 @@ namespace CoherentWarAI.UI.WarSituation
             _category = null;
             _loadedCategory = false;
             _lockedTime = false;
+
+            if (wasOpen)
+            {
+                WarAiLog.Ui("war situation window", "closed (" + _closeWay + ")");
+                WarAiLog.Count(DayFeatures.WarSituation, DayFeatures.Closed);
+            }
+            _openWay = DefaultOpenWay;
+            _closeWay = DefaultCloseWay;
         }
 
         private static void Guarded(string key, Action step)

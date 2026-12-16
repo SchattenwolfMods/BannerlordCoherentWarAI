@@ -478,42 +478,86 @@ else {
 # exception (fewer non-attacking naval lords than lanes) is not observable
 # from the log, so violations are reported as WARN, never FAIL.
 #
+# Two posture formats are read. Old logs list every attacker on every day. Newer logs
+# (the kingdom line ends in "; marshals: <heroes|none>") name the day's marshals on the
+# kingdom line and write a "MARSHAL|attacks|defends: <hero>" line only when a lord's role
+# changes, so the attackers of a day are the marshals plus every lord whose last role line
+# (carried over from earlier days) is attacks or MARSHAL. A repeated order is likewise
+# written only once (the same lord sent to the same port), so a day without an order line
+# for a lord does not mean he had none.
+#
 # Holder -> kingdom is carried forward across days: AppointHolder only logs
 # "<kingdom> delegates <Domain> to <hero>" the day the holder actually
 # CHANGES (CommandBehavior.cs), so a day with an unchanged incumbent has no
 # fresh delegation line to read the kingdom from.
 # ---------------------------------------------------------------------------
-$kingdomHeaderPattern = '^\[Posture\] (.+): \d+ parties, \d+ war\(s\), \d+ % of realm threatened -> \d+ may attack, \d+ defend$'
+$kingdomHeaderPattern = '^\[Posture\] (.+): \d+ parties, \d+ war\(s\), \d+ % of realm threatened -> \d+ may attack, \d+ defend(?:; marshals: (.*))?$'
 # Hero names may carry a trailing " [id=<StringId>]" (builds that log the hero id); the
 # patterns drop it so the names compare equal whether or not every line type has it.
-$postureNamePattern = '^\[Posture\]\s+(MARSHAL|attacks): (.+?)(?: \[id=[^\]]+\])? \(strength'
+$postureNamePattern = '^\[Posture\]\s+(MARSHAL|attacks|defends): (.+?)(?: \[id=[^\]]+\])? \(strength'
+$marshalItemPattern = '^(.+?)(?: \[id=[^\]]+\])?$'
 $delegatesAnyPattern = '^\[Command\] (.+) delegates (Naval|Defense|Offense) to (.+?)(?: \[id=[^\]]+\])?$'
 $ordersAnyPattern = '^\[Command\] (.+?)(?: \[id=[^\]]+\])? orders (.+?)(?: \[id=[^\]]+\])? to patrol \('
 
 $holderKingdom = @{}
 $violations = New-Object System.Collections.ArrayList
+# Kingdom -> the lords whose last role line says attacks or MARSHAL (logs that write role changes only).
+$carriedAttackers = @{}
 
 foreach ($day in $dayOrder) {
     $lines = $dayLines[$day]
     $attackerSets = @{}
+    $roleDeltaKingdoms = @{}
     $currentKingdom = $null
 
     # Pass 1: build this day's per-kingdom attacker set and refresh holder->kingdom.
     foreach ($line in $lines) {
         if ($line -match $kingdomHeaderPattern) {
             $currentKingdom = $Matches[1]
+            $marshalText = $Matches[2]
             if (-not $attackerSets.ContainsKey($currentKingdom)) {
                 $attackerSets[$currentKingdom] = New-Object 'System.Collections.Generic.HashSet[string]'
+            }
+            if ($null -ne $marshalText) {
+                $roleDeltaKingdoms[$currentKingdom] = $true
+                if (-not $carriedAttackers.ContainsKey($currentKingdom)) {
+                    $carriedAttackers[$currentKingdom] = New-Object 'System.Collections.Generic.HashSet[string]'
+                }
+                if ($marshalText -ne 'none') {
+                    foreach ($item in ($marshalText -split ', ')) {
+                        if ($item -match $marshalItemPattern) {
+                            [void]$attackerSets[$currentKingdom].Add($Matches[1])
+                            [void]$carriedAttackers[$currentKingdom].Add($Matches[1])
+                        }
+                    }
+                }
             }
             continue
         }
         if ($null -ne $currentKingdom -and $line -match $postureNamePattern) {
-            [void]$attackerSets[$currentKingdom].Add($Matches[2])
+            $postureRole = $Matches[1]
+            $postureHero = $Matches[2]
+            $carried = $null
+            if ($roleDeltaKingdoms.ContainsKey($currentKingdom)) { $carried = $carriedAttackers[$currentKingdom] }
+            if ($postureRole -eq 'defends') {
+                if ($null -ne $carried) { [void]$carried.Remove($postureHero) }
+            }
+            else {
+                [void]$attackerSets[$currentKingdom].Add($postureHero)
+                if ($null -ne $carried) { [void]$carried.Add($postureHero) }
+            }
             continue
         }
         if ($line -match $delegatesAnyPattern) {
             $holderKingdom[$Matches[3]] = $Matches[1]
             continue
+        }
+    }
+
+    # A log that writes role changes only: whoever last became an attacker or marshal still is one.
+    foreach ($realm in @($roleDeltaKingdoms.Keys)) {
+        foreach ($carriedHero in $carriedAttackers[$realm]) {
+            [void]$attackerSets[$realm].Add($carriedHero)
         }
     }
 

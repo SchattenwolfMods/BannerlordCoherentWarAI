@@ -164,9 +164,9 @@ objectives. State is derived, never persisted - the mod is add/remove safe.
 
 ## Decision log
 `WarAiLog` writes in one of two modes, chosen by the MCM switch "Detailed decision log"
-(`DetailedDecisionLog`, off by default, read again hourly so it can flip mid-campaign;
+(`DetailedDecisionLog`, on by default until the public release, read again hourly so it can flip mid-campaign;
 `EnableLogging` off still means no file at all, errors to the game's own log).
-- **Compact (default):** a real 31-day session wrote 431 KB in the detailed format; the compact
+- **Compact (the off position):** a real 31-day session wrote 431 KB in the detailed format; the compact
   log targets well under 50 KB per 30 days. It keeps `[Init]`, `[Error]`, `[Outcome]`, the weekly
   `[Map]`, `[Panel]`, `[Hysteresis]`, `[MapMarker]`, `[WarSituation]` and `[Score]` as before, the
   command launch and chain lines, delegations, non-zero contention, the abnormal patrol lines,
@@ -177,8 +177,22 @@ objectives. State is derived, never persisted - the mod is add/remove safe.
   and once more when the game ends. Lines about something that can happen at any time of day
   (`WarAiLog.WriteEvent`) carry the in-game date as a prefix, because the compact log has no daily
   headings. `ChangeGate` keeps a repeating fact out of the log until its value changes.
-- **Detailed:** every line and heading exactly as before, which `tools/Check-CommandLog.ps1` and
-  `tools/Compare-Ac25a.ps1` parse; the `[Init]` lines end in `, detailed log: True`. Nothing is
+- **Detailed (default, the proof log, T-0625):** meant to let a reader judge each feature as
+  proven, not seen or wrong. `SessionHeader` writes `[Session]` (mod version, git commit stamped
+  at build time into `obj\BuildInfo.g.cs` with `-dirty` for a changed tree, game version) and one
+  `[Settings] Name=value` line per MCM value (reflection, `SettingsSnapshot`); a setting changed
+  mid-game is logged as `[Settings] changed: Name=new (was old)`. A decision is written when it is
+  new or changed; `DecisionTracker` (bounded, reset per campaign) counts repeats, ignoring drifting
+  numbers. Posture: one kingdom line a day, ending in `; marshals: <heroes|none>`, and a
+  `MARSHAL|attacks|defends` line only when a lord's role changes. Gateway table: only when its
+  members change. Each daily tick writes a `day summary` section (`[Contention]` plus one `[Day]`
+  line per switched-on feature: decisions, how many new or changed, results, or `0 today`; counters
+  in `DaySummary`/`DayFeatures`). `[UI]` lines log open, close (button, key, Esc) and clicks of the
+  defense panel and war situation window and the MCM recall button. `LogRotationPolicy` caps a file
+  at 10 MB: the full file becomes `CoherentWarAI.part1.log`, a new file starts with the header and
+  repeats the open decisions; at the next start the previous session becomes `.previous.log`. All
+  writes stay on the main thread. `tools/Check-CommandLog.ps1` and `tools/Compare-Ac25a.ps1` read
+  this format and the older one; the `[Init]` lines end in `, detailed log: True`. Nothing is
   collected for the weekly summary. The test rig switches it on for every campaign
   (`tests/InGame/README.md`); `Check-CommandLog.ps1` stops with one message on a log whose `[Init]`
   line says `detailed log: False`.

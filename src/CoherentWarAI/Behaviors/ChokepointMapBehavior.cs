@@ -168,10 +168,21 @@ namespace CoherentWarAI.Behaviors
                 return;
             }
 
+            int shown = ranked.Count < 15 ? ranked.Count : 15;
+
+            // The map rarely changes from one day to the next, so the table is written when its
+            // members change (a gateway moved into or out of the top, another realm took one) and
+            // otherwise only counted; values that merely drift do not make it a new table.
+            List<Settlement> playerFiefs = PlayerFortifications();
+            WarAiLog.CountLevel(DayFeatures.Gateways, DayFeatures.Ranked, ranked.Count);
+            if (!WarAiLog.IsNewDecision(DayFeatures.Gateways, "table", TableSignature(ranked, shown, playerFiefs), null, out _))
+            {
+                return;
+            }
+
             WarAiLog.Section(WarAiLog.GameDate() + " - gateways into each realm");
             WarAiLog.Write("Gateway", "settlement                gate  garrison  faction");
 
-            int shown = ranked.Count < 15 ? ranked.Count : 15;
             for (int i = 0; i < shown; i++)
             {
                 Settlement settlement = ranked[i].Key;
@@ -185,8 +196,26 @@ namespace CoherentWarAI.Behaviors
             }
 
             // The player's own holdings matter more to them than the global top 15.
-            LogPlayerHoldings(scores);
+            LogPlayerHoldings(scores, playerFiefs);
             WarAiLog.Flush();
+        }
+
+        /// <summary>Who is in the table and under which realm, without the values: the identity the dedup compares.</summary>
+        private static string TableSignature(List<KeyValuePair<Settlement, float>> ranked, int shown, List<Settlement> playerFiefs)
+        {
+            List<string> members = new List<string>(shown + playerFiefs.Count);
+            for (int i = 0; i < shown; i++)
+            {
+                members.Add(ranked[i].Key.StringId + "@" + ranked[i].Key.MapFaction?.StringId);
+            }
+            members.Sort(string.CompareOrdinal);
+            List<string> own = new List<string>(playerFiefs.Count);
+            foreach (Settlement fief in playerFiefs)
+            {
+                own.Add(fief.StringId);
+            }
+            own.Sort(string.CompareOrdinal);
+            return "top " + shown + ": " + string.Join(",", members.ToArray()) + " | yours: " + string.Join(",", own.ToArray());
         }
 
         private const int CompactGatewayCount = 5;
@@ -217,22 +246,11 @@ namespace CoherentWarAI.Behaviors
         /// Reports the player's own fiefs regardless of where they rank globally -
         /// these are the ones whose garrisons they will actually notice.
         /// </summary>
-        private static void LogPlayerHoldings(Dictionary<Settlement, float> scores)
+        private static void LogPlayerHoldings(Dictionary<Settlement, float> scores, List<Settlement> playerFiefs)
         {
-            IFaction playerFaction = Clan.PlayerClan?.MapFaction;
-            if (playerFaction == null)
-            {
-                return;
-            }
-
             bool wroteHeading = false;
-            foreach (Settlement settlement in Settlement.All)
+            foreach (Settlement settlement in playerFiefs)
             {
-                if (settlement == null || !settlement.IsFortification || settlement.MapFaction != playerFaction)
-                {
-                    continue;
-                }
-
                 if (!wroteHeading)
                 {
                     WarAiLog.Write("Gateway", "-- your realm --");
@@ -243,6 +261,25 @@ namespace CoherentWarAI.Behaviors
                 WarAiLog.Write("Gateway", string.Format("{0,-24} {1:F2}    x{2:F2}",
                     settlement.Name, gate, Models.CoherentGarrisonModel.GetMultiplier(settlement)));
             }
+        }
+
+        private static List<Settlement> PlayerFortifications()
+        {
+            List<Settlement> fiefs = new List<Settlement>();
+            IFaction playerFaction = Clan.PlayerClan?.MapFaction;
+            if (playerFaction == null)
+            {
+                return fiefs;
+            }
+
+            foreach (Settlement settlement in Settlement.All)
+            {
+                if (settlement != null && settlement.IsFortification && settlement.MapFaction == playerFaction)
+                {
+                    fiefs.Add(settlement);
+                }
+            }
+            return fiefs;
         }
 
         private static List<Settlement> CollectFortifications()

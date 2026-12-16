@@ -1200,3 +1200,76 @@ Describe 'Compare-Ac25a' {
         $LASTEXITCODE | Should Be 1
     }
 }
+
+# The proof log (T-0625) names the marshals at the end of the block line and writes a MARSHAL line
+# only when the role changes. The comparer must judge the same job the same way.
+function ConvertTo-MarshalListFormat([string]$Job) {
+    foreach ($file in @(Get-ChildItem -Path $Job -Filter 'CoherentWarAI.log' -Recurse)) {
+        $out = New-Object System.Collections.ArrayList
+        $marshals = New-Object System.Collections.ArrayList
+        $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+        $blockIndex = -1
+        $kingdom = ''
+        foreach ($line in [IO.File]::ReadAllLines($file.FullName)) {
+            if ($line -match '^\[Posture\] (.+): \d+ parties, ') {
+                if ($blockIndex -ge 0) { $out[$blockIndex] += '; marshals: ' + $(if ($marshals.Count -eq 0) { 'none' } else { $marshals -join ', ' }) }
+                $kingdom = $Matches[1]
+                $marshals.Clear()
+                [void]$out.Add($line)
+                $blockIndex = $out.Count - 1
+                continue
+            }
+            if ($blockIndex -ge 0 -and $line -match '^\[Posture\]\s+MARSHAL: (.+?) \(strength') {
+                [void]$marshals.Add($Matches[1])
+                # A role line only when the lord was not MARSHAL of this kingdom before.
+                if ($seen.Add($kingdom + '|' + $Matches[1])) { [void]$out.Add($line) }
+                continue
+            }
+            if ($blockIndex -ge 0) {
+                $out[$blockIndex] += '; marshals: ' + $(if ($marshals.Count -eq 0) { 'none' } else { $marshals -join ', ' })
+                $blockIndex = -1
+            }
+            [void]$out.Add($line)
+        }
+        if ($blockIndex -ge 0) { $out[$blockIndex] += '; marshals: ' + $(if ($marshals.Count -eq 0) { 'none' } else { $marshals -join ', ' }) }
+        [IO.File]::WriteAllLines($file.FullName, [string[]]$out)
+    }
+}
+
+Describe 'Compare-Ac25a on the newer posture format' {
+    It 'judges a job like the old format when the marshals sit on the block line' {
+        $job = New-Job $script:noisy
+        $before = [IO.File]::ReadAllText((Join-Path $job 'r1\CoherentWarAI.log'))
+        ConvertTo-MarshalListFormat $job
+        $after = [IO.File]::ReadAllText((Join-Path $job 'r1\CoherentWarAI.log'))
+        $after | Should Match '; marshals: Lord 0, Lord 1,'
+        $after | Should Not Be $before
+
+        $r = Invoke-Comparer $job
+        $r.Exit | Should Be 0
+        $r.Invariant.verdict | Should Be 'Passed'
+        $r.Invariant.episodes | Should Be (20 + 21 + 30 + 31 + 12 + 13)
+        $r.Invariant.cleared | Should Be $r.Invariant.episodes
+        $r.Invariant.ambiguous | Should Be 0
+    }
+
+    It 'still fails the invariant for a Defense-only army leader in the newer format' {
+        $job = New-Job $script:noisy 1.0 @{ 4 = @{ NoOffense = @('Lord 2'); ModLog = @('[Command] Northern Empire delegates Defense to Lord 2') } }
+        ConvertTo-MarshalListFormat $job
+        $r = Invoke-Comparer $job
+        $r.Exit | Should Be 2
+        $r.Invariant.verdict | Should Be 'Failed'
+        $r.Invariant.violations[0] | Should Match 'r4 .*Lord 2 \[lord_2\].*never held Offense \(held Defense\)'
+    }
+
+    It 'reads the marshal ids from the block line' {
+        $job = New-Job $script:noisy
+        Get-ChildItem -Path $job -Filter 'CoherentWarAI.log' -Recurse | ForEach-Object { Add-HeroIds $job ([int]($_.Directory.Name -replace '^r', '')) }
+        ConvertTo-MarshalListFormat $job
+        (Get-Content -LiteralPath (Join-Path $job 'r1\CoherentWarAI.log') -Raw) | Should Match 'marshals: Lord 0 \[id=lord_0\], Lord 1 \[id=lord_1\]'
+        $r = Invoke-Comparer $job
+        $r.Exit | Should Be 0
+        $r.Invariant.verdict | Should Be 'Passed'
+        $r.Invariant.unlinked | Should Be 0
+    }
+}

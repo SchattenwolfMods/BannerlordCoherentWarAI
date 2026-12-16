@@ -164,7 +164,7 @@ namespace CoherentWarAI.Behaviors
             {
                 primaryEnemies.Remove(kingdom);
                 _focusDeferral.Update(kingdom, deferred: false);
-                WarAiLog.Changes.Forget(FocusKey(kingdom));
+                WarAiLog.Forget(FocusKey(kingdom));
                 return;
             }
 
@@ -177,9 +177,10 @@ namespace CoherentWarAI.Behaviors
             if (!FocusDeferral.HasMeasurableEnemy(strengths))
             {
                 primaryEnemies.Remove(kingdom);
-                WarAiLog.Changes.Forget(FocusKey(kingdom));
+                WarAiLog.Forget(FocusKey(kingdom));
                 if (_focusDeferral.Update(kingdom, deferred: true))
                 {
+                    WarAiLog.Decided(DayFeatures.Focus, true);
                     WarAiLog.WriteDetail("Focus", string.Format(
                         "{0} defers its focus: none of its {1} enemies has measurable strength (rechecked hourly)",
                         kingdom.Name, strengths.Count));
@@ -207,8 +208,8 @@ namespace CoherentWarAI.Behaviors
             if (best != null)
             {
                 primaryEnemies[kingdom] = best;
-                // The compact log says it only when the chosen enemy changes; the
-                // detailed log keeps the daily line the test tools parse.
+                // Said only when the chosen enemy changes (the detailed log counts the
+                // days it stayed the same).
                 if (WarAiLog.IsNews(FocusKey(kingdom), best.StringId))
                 {
                     WarAiLog.WriteEvent("Focus", string.Format(

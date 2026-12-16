@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using CoherentWarAI.Diagnostics;
+using CoherentWarAI.Logic;
 using CoherentWarAI.Settings;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
@@ -64,6 +65,8 @@ namespace CoherentWarAI.Models
             string message = string.Format(
                 "War Sails party AI: {0} crash(es) prevented since the last entry, {1} since loading (pirates at sea without a closest port)",
                 caught - _reported, caught);
+            WarAiLog.Count(DayFeatures.CrashGuard, DaySummary.Decisions, caught - _reported);
+            WarAiLog.Count(DayFeatures.CrashGuard, DayFeatures.Prevented, caught - _reported);
             _reported = caught;
             if (WarAiLog.Enabled)
             {

@@ -206,7 +206,10 @@ namespace CoherentWarAI.Behaviors
         {
             try
             {
-                Instance?.RecallEverything("Recalled");
+                GuardPatrolBehavior self = Instance;
+                WarAiLog.Ui("mod options", "button \"Recall all guard patrols\" pressed: "
+                    + (self == null ? "no campaign running, nothing to recall" : self._active.Count + " patrol(s) out"));
+                self?.RecallEverything("Recalled");
             }
             catch (Exception exception)
             {
@@ -626,12 +629,14 @@ namespace CoherentWarAI.Behaviors
                 return;
             }
             // A dispatch that went through ends any earlier abort/failure notice for this fortress.
-            WarAiLog.Changes.Forget("Patrol.abort:" + home.StringId);
-            WarAiLog.Changes.Forget("Patrol.fail:" + home.StringId);
+            WarAiLog.Forget("Patrol.abort:" + home.StringId);
+            WarAiLog.Forget("Patrol.fail:" + home.StringId);
             if (WarAiLog.Diagnostics)
             {
                 WarAiLog.Write("Patrol", "dispatched " + party.StringId + " from " + home.Name
                     + ": " + taken + " men, threat " + threat.ToString("0.00"));
+                WarAiLog.Count(DayFeatures.Patrol, DayFeatures.Out);
+                WarAiLog.Decided(DayFeatures.Patrol, true);
             }
             else if (WarAiLog.Summarizing)
             {
@@ -801,7 +806,8 @@ namespace CoherentWarAI.Behaviors
                 {
                     return;
                 }
-                if (WarAiLog.Diagnostics)
+                if (WarAiLog.Diagnostics
+                    && WarAiLog.IsNewDecision(DayFeatures.Patrol, "Patrol.engage:" + party.StringId, "dropped pursuit of " + party.TargetParty.StringId, null, out _))
                 {
                     WarAiLog.Write("Patrol", "dropping pursuit of " + party.TargetParty.StringId + " from " + d.Home.Name);
                 }
@@ -811,11 +817,16 @@ namespace CoherentWarAI.Behaviors
             if (target != null)
             {
                 party.SetMoveEngageParty(target, MobileParty.NavigationType.Default);
+                // The order is re-issued every hour while the chase lasts: one line per new target,
+                // the hours in between are only counted (and each target counts once as an engagement).
                 if (WarAiLog.Diagnostics)
                 {
-                    WarAiLog.Write("Patrol", "engaging " + target.StringId + " (" + target.Name + ") from " + d.Home.Name);
+                    if (WarAiLog.IsNewDecision(DayFeatures.Patrol, "Patrol.engage:" + party.StringId, "engage " + target.StringId, null, out _))
+                    {
+                        WarAiLog.Write("Patrol", "engaging " + target.StringId + " (" + target.Name + ") from " + d.Home.Name);
+                        WarAiLog.Count(DayFeatures.Patrol, DayFeatures.Engagements);
+                    }
                 }
-                // The order is re-issued while the chase lasts: count each target once.
                 else if (WarAiLog.Summarizing && WarAiLog.IsNews("Patrol.engage:" + party.StringId, target.StringId))
                 {
                     WarAiLog.Digest.AddPatrolEngagement();
@@ -915,6 +926,8 @@ namespace CoherentWarAI.Behaviors
             if (WarAiLog.Diagnostics)
             {
                 WarAiLog.Write("Patrol", "ending " + d.Party.StringId + " (" + reason + "), going to " + target.Name);
+                WarAiLog.Count(DayFeatures.Patrol, DayFeatures.Ended);
+                WarAiLog.Decided(DayFeatures.Patrol, true);
             }
             else if (WarAiLog.Summarizing)
             {
@@ -1142,7 +1155,7 @@ namespace CoherentWarAI.Behaviors
                 }
                 return;
             }
-            WarAiLog.Changes.Forget("Patrol.postponed:" + fortress.StringId);
+            WarAiLog.Forget("Patrol.postponed:" + fortress.StringId);
 
             MobileParty party = d.Party;
             if (party.MapEvent != null || garrison.MapEvent != null)
@@ -1222,11 +1235,14 @@ namespace CoherentWarAI.Behaviors
 
             _active.Remove(party.StringId);
             DestroyPartyAction.Apply(null, party);
-            WarAiLog.Changes.Forget("Patrol.incomplete:" + party.StringId);
+            WarAiLog.Forget("Patrol.incomplete:" + party.StringId);
             if (WarAiLog.Diagnostics)
             {
                 WarAiLog.Write("Patrol", "merged into " + fortress.Name + ": " + men + " men back, "
                     + record.PrisonersMoved + " prisoners");
+                WarAiLog.Count(DayFeatures.Patrol, DayFeatures.Merged);
+                WarAiLog.Count(DayFeatures.Patrol, DayFeatures.MenBack, men);
+                WarAiLog.Decided(DayFeatures.Patrol, true);
             }
             else if (WarAiLog.Summarizing)
             {
@@ -1317,9 +1333,9 @@ namespace CoherentWarAI.Behaviors
                 {
                     if (_active.Remove(party.StringId))
                     {
-                        WarAiLog.Changes.Forget("Patrol.engage:" + party.StringId);
-                        WarAiLog.Changes.Forget("Patrol.disband:" + party.StringId);
-                        WarAiLog.Changes.Forget("Patrol.incomplete:" + party.StringId);
+                        WarAiLog.Forget("Patrol.engage:" + party.StringId);
+                        WarAiLog.Forget("Patrol.disband:" + party.StringId);
+                        WarAiLog.Forget("Patrol.incomplete:" + party.StringId);
                     }
                 }
             }
