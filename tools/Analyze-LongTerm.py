@@ -1022,11 +1022,11 @@ def variant_of(run):
 
 
 def separated(a, b):
-    """-1 / 1 when every value of a lies below / above every value of b, else 0. Needs 3 values per side."""
+    """-1 / 1 when every value of a lies below / above every value of b, else 0. None with fewer than 3 values on a side."""
     a = [x for x in a if x is not None]
     b = [x for x in b if x is not None]
     if len(a) < 3 or len(b) < 3:
-        return 0
+        return None
     return -1 if max(a) < min(b) else 1 if min(a) > max(b) else 0
 
 
@@ -1076,9 +1076,12 @@ def render_ablation(result):
            "- 'only-*' is compared with off (what does the group alone do), every other variant with on (what comes back "
            "when the group is missing). Share of the gap: 100 % = the variant has moved all the way to the other side.",
            "- 'yes' = no overlap between the runs of the variant and its base; with 3 + 3 runs that happens by chance in "
-           "about 1 of 10 rows, so a single 'yes' is a hint, not a proof."]
+           "about 1 of 10 rows. This report has many rows, so a single 'yes' is a hint, not a proof. Better and worse follow "
+           "the DIRECTION table and are seen from the variant."]
     for metric in result["metrics"]:
-        note = "" if metric["on_off_separated"] else " (on and off overlap: no gap to explain)"
+        gap = metric["on_off_separated"]
+        note = " (on or off has fewer than 3 runs: shares are a rough guide)" if gap is None \
+            else " (on and off overlap: no gap to explain)" if gap == 0 else ""
         out += ["", f"## {metric['label']} [{metric['id']}]{note}", "",
                 "| variant | min / med / max | compared with | share of the gap | clear of the base |", "|---|---|---|---|---|"]
         for r in metric["rows"]:
@@ -1086,8 +1089,9 @@ def render_ablation(result):
             if "events" in r and r["events"] and min(r["events"]) < MIN_EVENTS:
                 text += f" (fewer than {MIN_EVENTS} events in a run)"
             if "base" in r:
-                part = "-" if r["gap_share"] is None or not metric["on_off_separated"] else f"{100 * r['gap_share']:.0f} %"
-                clear = {0: "no", -1: "yes, below", 1: "yes, above"}[r["separated"]]
+                part = "-" if r["gap_share"] is None or gap == 0 else f"{100 * r['gap_share']:.0f} %"
+                clear = "fewer than 3 runs" if r["separated"] is None else "no" if r["separated"] == 0 \
+                    else f"yes, {'above' if r['separated'] > 0 else 'below'} ({_orient(direction_of(metric['id']), r['separated'])})"
                 out.append(f"| {r['variant']} | {text} | {r['base']} | {part} | {clear} |")
             else:
                 out.append(f"| **{r['variant']}** | {text} | | | |")

@@ -95,7 +95,7 @@ namespace CoherentWarAI.Scenarios
 
                     // Not exposed on the MCM page and not an Enable*/Show* name, but it changes target
                     // scores (Visibility weight) with every other switch off; the off side must be vanilla.
-                    CoherentWarAISettings.Current.CountNearbyDefenders = LongTermVariants.ExpectedSwitch(Variant, "CountNearbyDefenders", true);
+                    CoherentWarAISettings.Current.CountNearbyDefenders = LongTermVariants.ExpectedSwitch(Variant, "CountNearbyDefenders", CodeDefaults()["CountNearbyDefenders"]);
                 }
 
                 page.DetailedDecisionLog = LongTermVariants.DetailedLog(Variant);
