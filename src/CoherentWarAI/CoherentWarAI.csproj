@@ -11,6 +11,8 @@
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
+    <!-- Source paths in the DLL, the PDB and logged stack traces start with the module name, not with the build folder (T-0654). -->
+    <PathMap>$(MSBuildProjectDirectory)=CoherentWarAI</PathMap>
     <LangVersion>7.3</LangVersion>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- Printed in the log header. No release has been cut yet; set this when one is. -->

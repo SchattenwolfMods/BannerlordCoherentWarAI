@@ -47,5 +47,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Fixed
 
+- Build paths: the DLL, the PDB and the stack traces in the log no longer hold the folder the mod was
+  built in (and with it a Windows user name); `PathMap` maps it to `CoherentWarAI`, checked by
+  `tests/Check-NoUserPaths.ps1` (T-0654).
 - Decision log: a fief granted to another clan of the same realm is no longer reported as
   "changed hands"; the line now says it stays with the realm and names both clans.
