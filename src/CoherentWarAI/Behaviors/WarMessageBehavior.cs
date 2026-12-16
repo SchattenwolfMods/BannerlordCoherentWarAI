@@ -99,10 +99,13 @@ namespace CoherentWarAI.Behaviors
                 {
                     continue;
                 }
+                WarAiLog.Count(DayFeatures.WarMessages, DaySummary.Decisions);
                 if (!_siegeDebounce.TryAnnounce(settlement.StringId, nowHours, 0f, 0f))
                 {
+                    WarAiLog.Count(DayFeatures.WarMessages, DayFeatures.HeldBack);
                     continue;
                 }
+                WarAiLog.Count(DayFeatures.WarMessages, DayFeatures.SiegesShown);
 
                 TextObject besieger = settlement.SiegeEvent?.BesiegerCamp?.LeaderParty?.Name;
                 TextObject text = new TextObject("{=CWAI_WarMsgSiege}{SETTLEMENT} is under siege by {ENEMY}.");
@@ -135,10 +138,13 @@ namespace CoherentWarAI.Behaviors
                 {
                     continue;
                 }
+                WarAiLog.Count(DayFeatures.WarMessages, DaySummary.Decisions);
                 if (!_sightingDebounce.TryAnnounce(sighting.ForceId, nowHours, sighting.Strength, settings.WarMessageMinStrength))
                 {
+                    WarAiLog.Count(DayFeatures.WarMessages, DayFeatures.HeldBack);
                     continue;
                 }
+                WarAiLog.Count(DayFeatures.WarMessages, DayFeatures.SightingsShown);
 
                 TextObject text = new TextObject("{=CWAI_WarMsgSighting}Enemy army ({STRENGTH}) sighted near {SETTLEMENT}.");
                 text.SetTextVariable("STRENGTH", (int)Math.Round(sighting.Strength));

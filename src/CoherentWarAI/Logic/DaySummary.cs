@@ -195,6 +195,9 @@ namespace CoherentWarAI.Logic
         public const string Bandits = "bandits";
         public const string DefensePanel = "defensepanel";
         public const string WarSituation = "warsituation";
+        public const string Garrisons = "garrisons";
+        public const string ScoutSkill = "scoutskill";
+        public const string WarMessages = "warmessages";
 
         // Counter names; one namespace per summary, so shared names are fine.
         public const string Overkill = "overkill";
@@ -241,6 +244,12 @@ namespace CoherentWarAI.Logic
         public const string Closed = "closed";
         public const string Clicks = "clicks";
         public const string Ranked = "ranked";
+        public const string Raised = "raised";
+        public const string Lowered = "lowered";
+        public const string BelowPar = "belowPar";
+        public const string SightingsShown = "sightingsShown";
+        public const string SiegesShown = "siegesShown";
+        public const string HeldBack = "heldBack";
 
         public static readonly DayFeature[] All =
         {
@@ -289,7 +298,18 @@ namespace CoherentWarAI.Logic
             new DayFeature(DefensePanel, "defense panel", "EnableDefensePanel", false,
                 new DayResult(Opened, "opened"), new DayResult(Closed, "closed"), new DayResult(Clicks, "clicks")),
             new DayFeature(WarSituation, "war situation window", "EnableWarSituationWindow", false,
-                new DayResult(Opened, "opened"), new DayResult(Closed, "closed"), new DayResult(Clicks, "clicks"))
+                new DayResult(Opened, "opened"), new DayResult(Closed, "closed"), new DayResult(Clicks, "clicks")),
+            // "decisions" here counts calls of the garrison model, not distinct fiefs: it is asked
+            // again for the same fief by recruitment, the guard patrols and the defense panel.
+            new DayFeature(Garrisons, "garrison threat awareness (model calls, not distinct fiefs)", "EnableGarrisonThreatAwareness", false,
+                new DayResult(Raised, "calls above vanilla"), new DayResult(Lowered, "calls below vanilla (quiet interior)")),
+            // "decisions" here counts observer-hours, one per lord party and hourly sighting pass.
+            new DayFeature(ScoutSkill, "scout skill (lord-hours rated)", "EnableScoutSkill", false,
+                new DayResult(BelowPar, "scouted below accomplished (shorter reach, less certain reports)")),
+            // "decisions" here counts announcements considered before the repeat/strength/grace check.
+            new DayFeature(WarMessages, "war messages (announcements considered)", "EnableWarMessages", false,
+                new DayResult(SightingsShown, "sightings shown"), new DayResult(SiegesShown, "sieges shown"),
+                new DayResult(HeldBack, "held back (repeat, too weak or grace)"))
         };
 
         /// <summary>

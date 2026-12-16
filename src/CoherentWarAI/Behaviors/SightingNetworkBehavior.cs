@@ -564,6 +564,14 @@ namespace CoherentWarAI.Behaviors
                 // led by a gifted scout currently notices no more than one led by
                 // nobody in particular.
                 float scouting = ScoutingSkillOf(observer, settings);
+                if (settings.EnableScoutSkill)
+                {
+                    WarAiLog.Count(DayFeatures.ScoutSkill, DaySummary.Decisions);
+                    if (scouting < ScoutingQuality.AccomplishedSkill)
+                    {
+                        WarAiLog.Count(DayFeatures.ScoutSkill, DayFeatures.BelowPar);
+                    }
+                }
                 float spotRadius = baseRadius * ScoutingQuality.ReachMultiplier(scouting, settings.ScoutingReachBonus);
                 float confidence = ScoutingQuality.Confidence(scouting, settings.ScoutingMinimumConfidence);
 

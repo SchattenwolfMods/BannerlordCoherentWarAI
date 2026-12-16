@@ -118,6 +118,28 @@ namespace CoherentWarAI.Tests
             Assert.Contains(DayFeatures.All, f => DayFeatures.IsOn(settings, f));
         }
 
+        // Every switch is either reported in the daily summary or named here with the reason.
+        private static readonly Dictionary<string, string> NotInTheDaySummary = new Dictionary<string, string>
+        {
+            { "EnableLogging", "switches the log itself off; there is no summary without it" }
+        };
+
+        [Fact]
+        public void EveryEnableSwitch_HasADayLine_OrIsExcludedWithAReason()
+        {
+            var reported = new HashSet<string>(DayFeatures.All.Select(f => f.EnabledBy));
+            var missing = typeof(CoherentWarAISettings).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                .Where(f => f.FieldType == typeof(bool) && f.Name.StartsWith("Enable", System.StringComparison.Ordinal))
+                .Select(f => f.Name)
+                .Where(name => !reported.Contains(name) && !NotInTheDaySummary.ContainsKey(name))
+                .ToList();
+
+            Assert.True(missing.Count == 0,
+                "no [Day] line (add a DayFeature to DayFeatures.All, or exclude with a reason): " + string.Join(", ", missing));
+            Assert.All(NotInTheDaySummary.Values, reason => Assert.False(string.IsNullOrWhiteSpace(reason)));
+            Assert.DoesNotContain(NotInTheDaySummary.Keys, name => reported.Contains(name));
+        }
+
         [Fact]
         public void IsOn_FollowsTheSetting()
         {
