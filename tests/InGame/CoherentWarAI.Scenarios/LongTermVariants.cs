@@ -21,7 +21,7 @@ namespace CoherentWarAI.Scenarios
 
         // The feature groups of the ablation (T-0632). Every switch that can change what a lord or a garrison does
         // is in exactly one group; the others only show or report something.
-        private static readonly string[] Posture = { "EnableDefensivePosture" };
+        private static readonly string[] Posture = { "EnableFixedRoles" };
         private static readonly string[] Doctrine = { "EnableMarshalDoctrine" };
         private static readonly string[] Orders = { "EnableChainOfCommand", "EnableNavalOrders" };
         private static readonly string[] Bandits = { "EnableBanditHunting" };

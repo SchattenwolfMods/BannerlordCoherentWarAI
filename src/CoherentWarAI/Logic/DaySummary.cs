@@ -274,7 +274,7 @@ namespace CoherentWarAI.Logic
                 new DayResult(Reports, "reports on file"), new DayResult(Warned, "settlements that had word")),
             new DayFeature(Focus, "enemy focus", "EnableEnemyFocus", true,
                 new DayResult(Preferred, "targets preferred (priority war)"), new DayResult(Damped, "damped (other fronts)")),
-            new DayFeature(Posture, "defensive posture", "EnableDefensivePosture", true,
+            new DayFeature(Posture, "defensive posture", "EnableFixedRoles", true,
                 new DayResult(Realms, "realms"), new DayResult(MayAttack, "lords may attack"), new DayResult(Defend, "defend")),
             new DayFeature(Marshal, "marshal doctrine", "EnableMarshalDoctrine", true,
                 new DayResult(Marshals, "marshals in post")),

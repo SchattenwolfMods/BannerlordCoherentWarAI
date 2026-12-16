@@ -18,9 +18,12 @@ namespace CoherentWarAI.Settings
     /// </summary>
     public sealed class CoherentWarAIMcmSettings : AttributeGlobalSettings<CoherentWarAIMcmSettings>
     {
-        public override string Id => "CoherentWarAI_v1";
+        internal const string SavedId = "CoherentWarAI_v1";
+        internal const string SavedFolder = "CoherentWarAI";
+
+        public override string Id => SavedId;
         public override string DisplayName => "Coherent War AI";
-        public override string FolderName => "CoherentWarAI";
+        public override string FolderName => SavedFolder;
         public override string FormatType => "json2";
 
         private const string DefenceGroup = "1. Defence first";
@@ -38,10 +41,12 @@ namespace CoherentWarAI.Settings
 
         // --- 1. Defence first -------------------------------------------------
 
+        // Migration (T-0632): MCM stores values under the property name. The old name was
+        // EnableDefensivePosture; the new one makes saved files take the new default once.
         [SettingPropertyBool("Lords defend by default", Order = 0, RequireRestart = false,
             HintText = "Gives every lord a fixed daily role: most only defend, a limited number only attack. Off by default, because in long test campaigns realms defended more without it: lords released to attack never relieve a siege, and army leaders come from that group. The values below only matter while this is on.")]
         [SettingPropertyGroup(DefenceGroup, GroupOrder = 0)]
-        public bool EnableDefensivePosture { get; set; } = false;
+        public bool EnableFixedRoles { get; set; } = false;
 
         [SettingPropertyFloatingInteger("Share allowed to attack", 0.05f, 1f, "0%", Order = 1, RequireRestart = false,
             HintText = "Fraction of a realm's lords released for offence when nothing is threatened. Shrinks automatically as more of the realm comes under threat. Cannot be set to zero: that would freeze every AI offensive in the game permanently.")]
@@ -453,7 +458,7 @@ namespace CoherentWarAI.Settings
                 return;
             }
 
-            target.EnableDefensivePosture = EnableDefensivePosture;
+            target.EnableFixedRoles = EnableFixedRoles;
             target.AggressiveShare = AggressiveShare;
             target.MinimumDefenders = MinimumDefenders;
             target.ValorWeight = ValorWeight;

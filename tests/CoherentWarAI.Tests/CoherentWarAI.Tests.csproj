@@ -25,6 +25,7 @@
     <Compile Include="..\..\src\CoherentWarAI\Logic\KnownSighting.cs" Link="Logic\KnownSighting.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\GuardPatrolPlanner.cs" Link="Logic\GuardPatrolPlanner.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\PosturePlanner.cs" Link="Logic\PosturePlanner.cs" />
+    <Compile Include="..\..\src\CoherentWarAI\Logic\PostureDefaultMigration.cs" Link="Logic\PostureDefaultMigration.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\PostureScoring.cs" Link="Logic\PostureScoring.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\PostureCarryOver.cs" Link="Logic\PostureCarryOver.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\EngagementHysteresis.cs" Link="Logic\EngagementHysteresis.cs" />

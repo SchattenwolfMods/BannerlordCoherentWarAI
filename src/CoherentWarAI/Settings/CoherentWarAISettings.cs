@@ -43,7 +43,7 @@ namespace CoherentWarAI.Settings
 
         // Slice B-def - defense-first posture. Off by default: in the T-0632 test runs realms
         // defended more without it (an attacking lord never relieves a siege).
-        public bool EnableDefensivePosture = false;
+        public bool EnableFixedRoles = false;
         public float AggressiveShare = PosturePlanner.DefaultAggressiveShare;
         public int MinimumDefenders = PosturePlanner.DefaultMinimumDefenders;
         public float ValorWeight = PosturePlanner.DefaultValorWeight;

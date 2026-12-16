@@ -127,6 +127,7 @@
     <Compile Include="Logic\BanditHuntPlanner.cs" />
     <Compile Include="Behaviors\SettingsSyncBehavior.cs" />
     <Compile Include="Settings\CoherentWarAIMcmSettings.cs" />
+    <Compile Include="Settings\PostureDefaultMigrationStep.cs" />
     <Compile Include="Behaviors\WarCoordinatorBehavior.cs" />
     <Compile Include="Behaviors\WarPostureBehavior.cs" />
     <Compile Include="Logic\ClaimPlanner.cs" />
@@ -171,6 +172,7 @@
     <Compile Include="Logic\DefensePanelSnapshot.cs" />
     <Compile Include="Logic\NearbyForce.cs" />
     <Compile Include="Logic\PosturePlanner.cs" />
+    <Compile Include="Logic\PostureDefaultMigration.cs" />
     <Compile Include="Logic\PostureScoring.cs" />
     <Compile Include="Logic\PostureCarryOver.cs" />
     <Compile Include="Logic\TargetWeights.cs" />

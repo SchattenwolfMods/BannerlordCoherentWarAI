@@ -39,6 +39,13 @@ namespace CoherentWarAI
             BorderDrillBehavior.ResetCampaignState();
         }
 
+        /// <summary>Runs before the main menu, so before the player can change and save the options.</summary>
+        protected override void OnBeforeInitialModuleScreenSetAsRoot()
+        {
+            base.OnBeforeInitialModuleScreenSetAsRoot();
+            PostureDefaultMigrationStep.Detect();
+        }
+
         /// <summary>Per-frame: lets the defense panel and the war situation window see Esc while open.</summary>
         protected override void OnApplicationTick(float dt)
         {
@@ -63,8 +70,9 @@ namespace CoherentWarAI
                 WarAiLog.Diagnostics = settings.DetailedDecisionLog;
                 WarAiLog.Start();
                 SessionHeader.Write();
+                PostureDefaultMigrationStep.Report();
                 WarAiLog.Write("Init", "CoherentWarAI active. Target de-greed: " + settings.EnableTargetDeGreed
-                    + ", defensive posture: " + settings.EnableDefensivePosture
+                    + ", defensive posture: " + settings.EnableFixedRoles
                     + ", hysteresis: " + settings.EnableCommitmentHysteresis
                     + ", garrisons: " + settings.EnableGarrisonThreatAwareness
                     + ", route analysis: " + settings.EnableChokepointAnalysis
