@@ -123,6 +123,7 @@ Bannerlord `Modules/` directory.
 
 Engine-free logic lives under `Logic/` and is unit-tested in
 `tests/CoherentWarAI.Tests` (`dotnet test`, no game install required).
+Before a release, `tests/Check-NoUserPaths.ps1 -Path <module folder>\bin\Win64_Shipping_Client` must exit 0 (no user folder path in the shipped DLL and PDB).
 
 ## License
 
