@@ -129,8 +129,11 @@ namespace CoherentWarAI.Behaviors
             // Diagnostics are their own feature with their own switch: the counters
             // are fed by target scoring, which runs regardless of what happens
             // below, so they must be reported and reset even when nothing here does.
+            // The detailed log writes the day's feature lines under their own heading.
+            WarAiLog.BeginDaySummary();
             WarAiStats.FlushDaily();
             NavalInitiativeGuardModel.FlushDaily();
+            WarAiLog.EndDaySummary();
             WarAiLog.Flush();
 
             // The Offense holders this pass publishes replace yesterday's wholesale,
@@ -199,16 +202,9 @@ namespace CoherentWarAI.Behaviors
             int aggressiveSlots = PosturePlanner.AggressiveSlotCount(
                 _candidates.Count, threatRatio, settings.AggressiveShare, settings.MinimumDefenders);
 
-            // "of realm threatened" is the mean fief threat since T-0143. The wording
-            // stays: tools/Check-CommandLog.ps1 and Compare-Ac25a.ps1 parse this line.
-            if (WarAiLog.Diagnostics)
-            {
-                WarAiLog.Write("Posture", string.Format(
-                    "{0}: {1} parties, {2} war(s), {3:P0} of realm threatened -> {4} may attack, {5} defend",
-                    kingdom.Name, _candidates.Count, kingdom.FactionsAtWarWith.Count,
-                    threatRatio, aggressiveSlots, _candidates.Count - aggressiveSlots));
-            }
-            else if (WarAiLog.Summarizing)
+            // The detailed log writes this realm's daily line once the marshals are known
+            // (LogRealmDay); the compact log averages it per realm and reports it weekly.
+            if (WarAiLog.Summarizing)
             {
                 // The compact log averages this per realm and reports it weekly.
                 WarAiLog.Digest.AddPosture(kingdom.Name.ToString(), _candidates.Count, kingdom.FactionsAtWarWith.Count,
@@ -248,7 +244,79 @@ namespace CoherentWarAI.Behaviors
                 }
             }
 
-            AppointMarshals(kingdom, attackers, settings);
+            int marshalCount = AppointMarshals(kingdom, attackers, settings);
+            if (WarAiLog.Diagnostics)
+            {
+                LogRealmDay(kingdom, attackers, marshalCount, threatRatio, aggressiveSlots);
+            }
+        }
+
+        /// <summary>
+        /// The detailed log's posture lines for one realm: always the one daily line (parties,
+        /// wars, threat, how many may attack, who the marshals are), and a line per lord only
+        /// when his role changed - became marshal, released to attack, back to defence. The
+        /// first sight of a lord on defence is the default and says nothing. A lord keeps the
+        /// role of his last line until the next one.
+        /// </summary>
+        private void LogRealmDay(Kingdom kingdom, List<MobileParty> attackers, int marshalCount, float threatRatio, int aggressiveSlots)
+        {
+            List<string> marshalNames = new List<string>(marshalCount);
+            HashSet<MobileParty> attackerSet = new HashSet<MobileParty>();
+            for (int i = 0; i < attackers.Count; i++)
+            {
+                attackerSet.Add(attackers[i]);
+                if (i < marshalCount)
+                {
+                    marshalNames.Add(WarAiLog.HeroRef(attackers[i].LeaderHero));
+                }
+            }
+
+            // "of realm threatened" is the mean fief threat since T-0143. The wording
+            // stays: tools/Check-CommandLog.ps1 and Compare-Ac25a.ps1 parse this line,
+            // including the marshals at its end.
+            WarAiLog.Write("Posture", string.Format(
+                "{0}: {1} parties, {2} war(s), {3:P0} of realm threatened -> {4} may attack, {5} defend; marshals: {6}",
+                kingdom.Name, _candidates.Count, kingdom.FactionsAtWarWith.Count,
+                threatRatio, aggressiveSlots, _candidates.Count - aggressiveSlots,
+                marshalNames.Count == 0 ? "none" : string.Join(", ", marshalNames.ToArray())));
+            WarAiLog.Count(DayFeatures.Posture, DayFeatures.Realms);
+            WarAiLog.Count(DayFeatures.Posture, DayFeatures.MayAttack, aggressiveSlots);
+            WarAiLog.Count(DayFeatures.Posture, DayFeatures.Defend, _candidates.Count - aggressiveSlots);
+            WarAiLog.Count(DayFeatures.Marshal, DayFeatures.Marshals, marshalCount);
+
+            HashSet<MobileParty> marshalSet = new HashSet<MobileParty>();
+            for (int i = 0; i < marshalCount; i++)
+            {
+                marshalSet.Add(attackers[i]);
+            }
+
+            foreach (MobileParty party in _candidates)
+            {
+                Hero lord = party.LeaderHero;
+                bool isMarshal = marshalSet.Contains(party);
+                bool attacks = attackerSet.Contains(party);
+                string role = isMarshal ? "MARSHAL" : attacks ? "attacks" : "defends";
+
+                bool news = WarAiLog.IsNewDecision(DayFeatures.Posture, lord.StringId, role, null, out DecisionObservation seen);
+                if (attacks)
+                {
+                    // Whether the doctrine's choice of who leads moved: a new post or a lost one.
+                    WarAiLog.Decided(DayFeatures.Marshal, news && (isMarshal || seen.Previous == "MARSHAL"));
+                }
+                if (!news || (seen.Verdict == DecisionVerdict.New && !attacks))
+                {
+                    continue;
+                }
+
+                WarAiLog.Write("Posture", string.Format(
+                    "  {0}: {1} (strength {2:F0}, valor {3}{4}){5}",
+                    role,
+                    WarAiLog.HeroRef(lord),
+                    party.Party.EstimatedStrength,
+                    lord.GetTraitLevel(DefaultTraits.Valor),
+                    lord.Clan == Clan.PlayerClan ? ", your clan" : string.Empty,
+                    seen.Verdict == DecisionVerdict.Changed ? " - was " + seen.Previous : string.Empty));
+            }
         }
 
         /// <summary>
@@ -256,7 +324,7 @@ namespace CoherentWarAI.Behaviors
         /// the others released for offence are the men they call on, which turns a
         /// scatter of small parties into a few real hosts.
         /// </summary>
-        private void AppointMarshals(Kingdom kingdom, List<MobileParty> attackers, CoherentWarAISettings settings)
+        private int AppointMarshals(Kingdom kingdom, List<MobileParty> attackers, CoherentWarAISettings settings)
         {
             int marshalCount = settings.EnableMarshalDoctrine
                 ? MarshalPlanner.MarshalCount(attackers.Count, settings.SlotsPerMarshal, settings.MaxMarshals)
@@ -291,23 +359,14 @@ namespace CoherentWarAI.Behaviors
                     _marshals.Add(party);
                     appointedHeroes?.Add(party.LeaderHero);
                 }
-
-                if (WarAiLog.Diagnostics)
-                {
-                    WarAiLog.Write("Posture", string.Format(
-                        "  {0}: {1} (strength {2:F0}, valor {3}{4})",
-                        isMarshal ? "MARSHAL" : "attacks",
-                        WarAiLog.HeroRef(party.LeaderHero),
-                        party.Party.EstimatedStrength,
-                        party.LeaderHero.GetTraitLevel(DefaultTraits.Valor),
-                        party.LeaderHero.Clan == Clan.PlayerClan ? ", your clan" : string.Empty));
-                }
             }
 
             if (settings.EnableChainOfCommand)
             {
                 CommandBehavior.PublishOffenseHolders(kingdom, appointedHeroes);
             }
+
+            return appointed;
         }
 
         private static bool LeadsHost(MobileParty party)

@@ -22,10 +22,15 @@
       CoherentWarAI.log  "=== Year <y>, <Season> <n> - <section> ===" headers, and under them
                          "[Command] <kingdom> delegates <Domain> to <hero>" and, in each
                          "war posture" section, one "[Posture] <kingdom>: <n> parties, ..." block per
-                         kingdom with its "[Posture]   MARSHAL|attacks: <hero>" lines. Only the
-                         "<kingdom>: <n> parties, " head of the block line is matched: the threat share
-                         after it is culture-formatted ({3:P0}). A WARN says so when the log has war
-                         posture sections but not one kingdom block could be parsed.
+                         kingdom. Only the "<kingdom>: <n> parties, " head of the block line is matched:
+                         the threat share after it is culture-formatted ({3:P0}). Two formats name the
+                         marshals of a block. Older logs write a "[Posture]   MARSHAL|attacks: <hero>"
+                         line per lord and day. Newer logs end the block line with
+                         "; marshals: <hero> [id=<id>], <hero> [id=<id>]" (or "; marshals: none") and
+                         write a "MARSHAL|attacks|defends: <hero>" line only when a lord's role changes;
+                         the marshals of a block are the ones on its line, and every MARSHAL or attacks
+                         line still counts as that role having been held. A WARN says so when the log
+                         has war posture sections but not one kingdom block could be parsed.
 
     Verdicts per check: Passed / Failed / Inconclusive / RigError.
 
@@ -255,6 +260,9 @@ $postureSection = 'war posture'
 $delegatesPattern = '^\[Command\] (.+) delegates (Naval|Defense|Offense) to (.+?)(?: \[id=([^\]]+)\])?$'
 # Only the head of the block line: the threat share after it is culture-formatted ({3:P0}).
 $kingdomHeaderPattern = '^\[Posture\] (.+): \d+ parties, '
+# The end of a block line of the newer format: "; marshals: <hero> [id=<StringId>], <hero>" or "; marshals: none".
+$blockMarshalsPattern = '; marshals: (.*)$'
+$marshalItemPattern = '^(.+?)(?: \[id=([^\]]+)\])?$'
 $postureNamePattern = '^\[Posture\]\s+(MARSHAL|attacks): (.+?)(?: \[id=([^\]]+)\])? \(strength'
 $digestDonePattern = '\bdigest done: .*?, (\d+) skipped \('
 # Written by builds whose CommandBehavior keeps the session-launch Offense holder set.
@@ -442,6 +450,20 @@ function Read-ModLog([string]$Path, [string]$RunName) {
             if (-not $blocks.ContainsKey($currentKingdom)) { $blocks[$currentKingdom] = New-Object System.Collections.ArrayList }
             [void]$blocks[$currentKingdom].Add($currentBlock)
             $blockCount++
+            if ($line -match $blockMarshalsPattern -and $Matches[1] -ne 'none') {
+                foreach ($item in ($Matches[1] -split ', ')) {
+                    if ($item -match $marshalItemPattern) {
+                        $hero = $Matches[1]
+                        if ($Matches[2]) { $hero = $Matches[2]; $hasIds = $true } else { $plainHeroLines++ }
+                        [void]$currentBlock.Marshals.Add($hero)
+                        $marshalKey = $currentKingdom + '|' + $hero
+                        if (-not $held.ContainsKey($marshalKey)) { $held[$marshalKey] = New-Object 'System.Collections.Generic.HashSet[string]' }
+                        [void]$held[$marshalKey].Add('Offense')
+                        if (-not $offenseDates.ContainsKey($marshalKey)) { $offenseDates[$marshalKey] = New-Object 'System.Collections.Generic.SortedSet[int]' }
+                        [void]$offenseDates[$marshalKey].Add($currentDate)
+                    }
+                }
+            }
             continue
         }
         if ($line -match $delegatesPattern) {

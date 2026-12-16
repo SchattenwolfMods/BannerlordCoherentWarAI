@@ -332,3 +332,106 @@ Describe 'Check-CommandLog -ResultPath' {
 
     try { [IO.Directory]::Delete($dir, $true) } catch { }
 }
+
+# The proof log (T-0625): session header, a day summary block per day, marshals on the kingdom line
+# and role lines only when a lord's role changes. AC26 must carry roles over the days.
+Describe 'Check-CommandLog on the newer posture format' {
+    $dir = New-TempDir
+    function Get-Row([string]$Json, [string]$Ac) {
+        @((Get-Content -LiteralPath $Json -Raw | ConvertFrom-Json).rows | Where-Object { $_.ac -eq $Ac })[0]
+    }
+    function Write-Log([string]$Name, [string[]]$Lines) {
+        $path = Join-Path $dir $Name
+        Set-Content -LiteralPath $path -Encoding UTF8 -Value $Lines
+        $path
+    }
+    $head = @(
+        'CoherentWarAI log - started 2026-12-16 10:00:00'
+        '[Session] CoherentWarAI pre-release, commit abc1234, game v1.5.7, settings follow as [Settings] name=value'
+        '[Settings] EnableTargetDeGreed=True'
+        '[Settings] EnableMarshalDoctrine=True'
+        '[Init] CoherentWarAI active. Target de-greed: True, marshal doctrine: True, chain of command: True, detailed log: True'
+        '[Command] Command chain: TargetScore->NavalTargetScoreCalculatingModel, Garrison->NavalDLCSettlementGarrisonModel, Army->NavalDLCArmyManagementCalculationModel'
+    )
+    function Get-DaySummary([int]$Day, [int]$Tracked) {
+        @(
+            "=== Year 1084, Summer $Day - day summary ==="
+            "[Contention] 0 parties written by more than one subsystem today (tracked $Tracked parties)"
+            '[Day] target de-greed: 12 decisions; overkill damped 3, at score floor 0, on our front 4, away from it 8'
+            '[Day] bandit hunting: 0 today'
+        )
+    }
+    $realm = '[Posture] Vlandia: 10 parties, 2 war(s), 0 % of realm threatened -> 3 may attack, 7 defend'
+    $order = '[Command] Aldric [id=lord_9] orders Dorn [id=lord_2] to patrol (10, 20) near Ostican'
+    $delegations = @(
+        '[Command] Vlandia delegates Naval to Aldric [id=lord_9]'
+        '[Command] Vlandia delegates Defense to Bern [id=lord_3]'
+        '[Command] Vlandia delegates Offense to Cedd [id=lord_1]'
+    )
+
+    It 'passes a newer-format log, reading the daily day summary block and the marshals on the kingdom line' {
+        $lines = $head +
+            (Get-DaySummary 1 0) + '=== Year 1084, Summer 1 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" +
+            '[Posture]   MARSHAL: Cedd [id=lord_1] (strength 200, valor 0)' + $delegations + $order +
+            (Get-DaySummary 2 18) + '=== Year 1084, Summer 2 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" +
+            (Get-DaySummary 3 20) + '=== Year 1084, Summer 3 - war posture ===' + "$realm; marshals: none"
+        $json = Join-Path $dir 'new-ok.json'
+        Invoke-Checker (Write-Log 'new-ok.log' $lines) 'WarSails' $json | Should Be 0
+        $doc = Get-Content -LiteralPath $json -Raw | ConvertFrom-Json
+        $doc.days | Should Be 3
+        @($doc.rows | Where-Object { $_.verdict -eq 'FAIL' }).Count | Should Be 0
+        (Get-Row $json 'AC26').verdict | Should Be 'PASS'
+        (Get-Row $json 'AC13/AC23').verdict | Should Be 'PASS'
+    }
+
+    It 'warns when a lord who became an attacker on day 1 is a patrol addressee on day 3 without a new role line' {
+        $lines = $head +
+            (Get-DaySummary 1 0) + '=== Year 1084, Summer 1 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" +
+            '[Posture]   MARSHAL: Cedd [id=lord_1] (strength 200, valor 0)' + '[Posture]   attacks: Dorn [id=lord_2] (strength 100, valor 1)' + $delegations +
+            (Get-DaySummary 2 18) + '=== Year 1084, Summer 2 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" +
+            (Get-DaySummary 3 20) + '=== Year 1084, Summer 3 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" + $order
+        $json = Join-Path $dir 'new-carried.json'
+        Invoke-Checker (Write-Log 'new-carried.log' $lines) 'WarSails' $json | Should Be 0
+        $row = Get-Row $json 'AC26'
+        $row.verdict | Should Be 'WARN - verify fallback'
+        $row.evidence | Should Match 'Dorn'
+    }
+
+    It 'does not warn once a "defends" line took the lord back to defence' {
+        $lines = $head +
+            (Get-DaySummary 1 0) + '=== Year 1084, Summer 1 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" +
+            '[Posture]   MARSHAL: Cedd [id=lord_1] (strength 200, valor 0)' + '[Posture]   attacks: Dorn [id=lord_2] (strength 100, valor 1)' + $delegations +
+            (Get-DaySummary 2 18) + '=== Year 1084, Summer 2 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" +
+            '[Posture]   defends: Dorn [id=lord_2] (strength 100, valor 1) - was attacks' +
+            (Get-DaySummary 3 20) + '=== Year 1084, Summer 3 - war posture ===' + "$realm; marshals: Cedd [id=lord_1]" + $order
+        $json = Join-Path $dir 'new-defends.json'
+        Invoke-Checker (Write-Log 'new-defends.log' $lines) 'WarSails' $json | Should Be 0
+        (Get-Row $json 'AC26').verdict | Should Be 'PASS'
+    }
+
+    It 'counts a marshal named only on the kingdom line as an attacker that day' {
+        $lines = $head +
+            (Get-DaySummary 1 0) + '=== Year 1084, Summer 1 - war posture ===' + "$realm; marshals: none" + $delegations +
+            (Get-DaySummary 2 18) + '=== Year 1084, Summer 2 - war posture ===' + "$realm; marshals: Dorn [id=lord_2], Cedd [id=lord_1]" + $order
+        $json = Join-Path $dir 'new-marshal.json'
+        Invoke-Checker (Write-Log 'new-marshal.log' $lines) 'WarSails' $json | Should Be 0
+        (Get-Row $json 'AC26').verdict | Should Be 'WARN - verify fallback'
+    }
+
+    It 'does not carry roles over in an old-format log (every day lists its attackers)' {
+        $old = '[Posture] Vlandia: 10 parties, 2 war(s), 0 % of realm threatened -> 3 may attack, 7 defend'
+        $lines = $head +
+            (Get-DaySummary 1 0) + '=== Year 1084, Summer 1 - war posture ===' + $old + '[Posture]   attacks: Dorn (strength 100, valor 1)' + $delegations +
+            (Get-DaySummary 2 18) + '=== Year 1084, Summer 2 - war posture ===' + $old + '[Posture]   attacks: Cedd (strength 100, valor 1)' + '[Command] Aldric orders Dorn to patrol (10, 20) near Ostican'
+        $json = Join-Path $dir 'old-format.json'
+        Invoke-Checker (Write-Log 'old-format.log' $lines) 'WarSails' $json | Should Be 0
+        (Get-Row $json 'AC26').verdict | Should Be 'PASS'
+    }
+
+    It 'reads a compact-switch marker in the new header like before' {
+        $lines = @($head | ForEach-Object { $_ -replace 'detailed log: True', 'detailed log: False' }) + (Get-DaySummary 1 0)
+        Invoke-Checker (Write-Log 'new-compact.log' $lines) 'WarSails' (Join-Path $dir 'new-compact.json') | Should Be 1
+    }
+
+    try { [IO.Directory]::Delete($dir, $true) } catch { }
+}

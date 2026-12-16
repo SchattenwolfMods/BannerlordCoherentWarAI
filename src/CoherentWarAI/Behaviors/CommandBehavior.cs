@@ -503,6 +503,7 @@ namespace CoherentWarAI.Behaviors
         {
             DelegationTable table = GetOrCreateTable(kingdom);
             string currentHolderId = table.HolderFor(domain);
+            WarAiLog.Count(DayFeatures.Chain, DaySummary.Decisions);
 
             if (!eligible)
             {
@@ -597,6 +598,8 @@ namespace CoherentWarAI.Behaviors
             if (previousHolderId != holder.StringId)
             {
                 WarAiLog.WriteEvent("Command", string.Format("{0} delegates {1} to {2}", kingdom.Name, domain, WarAiLog.HeroRef(holder)));
+                WarAiLog.Count(DayFeatures.Chain, DaySummary.Changed);
+                WarAiLog.Count(DayFeatures.Chain, DayFeatures.Holders);
             }
             return updated;
         }
@@ -749,9 +752,16 @@ namespace CoherentWarAI.Behaviors
                     _orders[key] = order;
                     if (WarAiLog.Diagnostics)
                     {
-                        WarAiLog.Write("Command", string.Format(
-                            "{0} orders {1} to patrol ({2:F0}, {3:F0}) near {4}",
-                            WarAiLog.HeroRef(holder), WarAiLog.HeroRef(lord), dispatchPosition.x, dispatchPosition.y, anchorSettlement.Name));
+                        // The same lord is sent to the same port again every day: only a new or
+                        // changed order (other port, other issuer) gets a line, repeats are counted.
+                        WarAiLog.Count(DayFeatures.Naval, DayFeatures.Issued);
+                        if (WarAiLog.IsNewDecision(DayFeatures.Naval, lord.StringId,
+                            "patrol near " + anchorSettlement.Name, "ordered by " + holder.StringId, out _))
+                        {
+                            WarAiLog.Write("Command", string.Format(
+                                "{0} orders {1} to patrol ({2:F0}, {3:F0}) near {4}",
+                                WarAiLog.HeroRef(holder), WarAiLog.HeroRef(lord), dispatchPosition.x, dispatchPosition.y, anchorSettlement.Name));
+                        }
                     }
                     else if (WarAiLog.Summarizing)
                     {
@@ -808,6 +818,7 @@ namespace CoherentWarAI.Behaviors
             }
             if (expired != null)
             {
+                WarAiLog.Count(DayFeatures.Naval, DayFeatures.Expired, expired.Count);
                 foreach (DomainKey<Hero> key in expired)
                 {
                     ReleaseCommandHold(key, _orders[key]);
@@ -887,6 +898,8 @@ namespace CoherentWarAI.Behaviors
                             WarAiLog.Write("Command", string.Format(
                                 "{0} drops naval patrol at {1}: {2}",
                                 lord.Name, anchor != null ? anchor.Name.ToString() : order.TargetSettlementId, verdict));
+                            WarAiLog.Count(DayFeatures.Naval, DayFeatures.Dropped);
+                            WarAiLog.Decided(DayFeatures.Naval, true);
                         }
                         else if (WarAiLog.Summarizing)
                         {

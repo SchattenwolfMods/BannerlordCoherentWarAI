@@ -358,16 +358,17 @@ namespace CoherentWarAI.Settings
         // --- 9. Diagnostics ---------------------------------------------------
 
         [SettingPropertyBool("Write a decision log", Order = 0, RequireRestart = true,
-            HintText = "Writes a compact log to Documents/Mount and Blade II Bannerlord/CoherentWarAI: outcomes, changes, weekly summaries and errors. On by default; switch it off for no file at all.")]
+            HintText = "Writes the decision log to Documents/Mount and Blade II Bannerlord/CoherentWarAI. On by default; switch it off for no file at all. What it holds depends on \"Detailed decision log\".")]
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 8)]
         public bool EnableLogging { get; set; } = true;
 
-        // Migration: MCM stores values under the property name, so a saved settings file
-        // that lacks this new key falls back to off while all other saved values stay.
+        // MCM stores values under the property name, so a saved settings file that already holds
+        // this key keeps its saved value; only a file without the key, or a reset to defaults,
+        // gets the new default.
         [SettingPropertyBool("Detailed decision log", Order = 1, RequireRestart = false,
-            HintText = "Writes every decision as its own line (daily tables, every order, every patrol step) instead of the compact log with weekly summaries. Large: several hundred KB per 30 game days. Only needed for tuning or for the test tools.")]
+            HintText = "On by default until the public release. Writes every new or changed decision as its own line (who, what, why, result), a daily summary per feature and every click in the mod's windows, so that a play session can be checked feature by feature. Repeating decisions are only counted. Capped at 10 MB per file, at most two files per session. Off writes the compact log with weekly summaries.")]
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 8)]
-        public bool DetailedDecisionLog { get; set; } = false;
+        public bool DetailedDecisionLog { get; set; } = true;
 
         [SettingPropertyBool("Log every target score", Order = 2, RequireRestart = true,
             HintText = "Very noisy - target scoring runs hundreds of times per game hour. Only worth enabling to dissect one specific situation.")]

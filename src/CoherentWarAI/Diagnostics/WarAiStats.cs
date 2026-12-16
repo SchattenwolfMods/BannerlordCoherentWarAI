@@ -21,7 +21,6 @@ namespace CoherentWarAI.Diagnostics
         private static int _scored;
 
         private static int _overkillDamped;
-        private static float _overkillSum;
 
         private static int _frontBoosted;
         private static int _frontDamped;
@@ -50,10 +49,8 @@ namespace CoherentWarAI.Diagnostics
         private static int _activeSightings;
         private static int _settlementsWarned;
         private static int _exposureExploited;
-        private static float _exposureSum;
         private static int _knowledgeJudged;
         private static int _knowledgeDamped;
-        private static float _knowledgeSum;
 
         /// <summary>
         /// The field a write actually drives. Posture writes the party's objective - since
@@ -163,7 +160,6 @@ namespace CoherentWarAI.Diagnostics
             if (overkill < 0.999f)
             {
                 _overkillDamped++;
-                _overkillSum += overkill;
             }
 
             if (front > 1.001f)
@@ -328,7 +324,6 @@ namespace CoherentWarAI.Diagnostics
             if (exposure > 1.001f)
             {
                 _exposureExploited++;
-                _exposureSum += exposure;
             }
         }
 
@@ -340,7 +335,6 @@ namespace CoherentWarAI.Diagnostics
         public static void RecordKnowledge(float knowledge)
         {
             _knowledgeJudged++;
-            _knowledgeSum += knowledge;
 
             if (knowledge < 0.999f)
             {
@@ -359,7 +353,11 @@ namespace CoherentWarAI.Diagnostics
             _banditHunts += count;
         }
 
-        /// <summary>Writes the day's tally and starts a fresh one.</summary>
+        /// <summary>
+        /// Hands the day's tally on and starts a fresh one: the detailed log gets it as the
+        /// feature lines of the daily summary (<see cref="WarAiLog.EndDaySummary"/> writes them,
+        /// "0 today" included), the compact log keeps it for the weekly summary.
+        /// </summary>
         public static void FlushDaily()
         {
             // Independent of offensive scoring below: contention can happen on a day
@@ -373,114 +371,86 @@ namespace CoherentWarAI.Diagnostics
                 return;
             }
 
+            if (WarAiLog.Diagnostics)
+            {
+                FeedDaySummary();
+                Reset();
+                return;
+            }
+
             if (_scored == 0)
             {
                 Reset();
                 return;
             }
 
-            if (!WarAiLog.Diagnostics)
-            {
-                // The compact log keeps the day's tally for the weekly summary; the
-                // counters are reset below in either mode.
-                WarAiLog.Digest.AddEffectDay(_scored, _floorHit, _overkillDamped, _knowledgeDamped,
-                    _pursuitHeld, _hysteresisHeld, _defenceCorrected);
-                Reset();
-                return;
-            }
-
-            WarAiLog.Section(WarAiLog.GameDate() + " - what the weights did");
-            WarAiLog.Write("Effect", string.Format("{0} offensive targets scored", _scored));
-
-            float averageOverkill = _overkillDamped > 0 ? _overkillSum / _overkillDamped : 1f;
-            WarAiLog.Write("Effect", string.Format(
-                "overkill damping: {0} targets ({1:P0} of them), average factor {2:F2}",
-                _overkillDamped, Share(_overkillDamped), averageOverkill));
-
-            WarAiLog.Write("Effect", string.Format(
-                "front coherence: {0} on our front, {1} away from it", _frontBoosted, _frontDamped));
-
-            WarAiLog.Write("Effect", string.Format(
-                "coordination: {0} lords steered off crowded targets, {1} nudged to neglected ones",
-                _coordDiverted, _coordEncouraged));
-
-            WarAiLog.Write("Effect", string.Format(
-                "war focus: {0} preferred (priority war), {1} damped (other fronts)",
-                _focusPreferred, _focusDamped));
-
-            WarAiLog.Write("Effect", string.Format(
-                "border shape: {0} salients discouraged, {1} consolidating conquests favoured",
-                _salientPenalised, _consolidationRewarded));
-
-            WarAiLog.Write("Effect", string.Format(
-                "score floor reached {0} times ({1:P0}) - high values mean the weights are damping too hard",
-                _floorHit, Share(_floorHit)));
-
-            WarAiLog.Write("Effect", string.Format(
-                "pursuit kept its target: {0} ({1:P0}); commitments rescued outright: {2}; gateway posting: {3}",
-                _pursuitHeld, Share(_pursuitHeld), _hysteresisHeld, _gatewayDefence));
-
-            WarAiLog.Write("Effect", string.Format(
-                "idle defenders sent after bandits: {0}", _banditHunts));
-
-            WarAiLog.Write("Effect", string.Format(
-                "sighting reports on file (one per observer, force and hour seen): {0}, settlements that have had word: {1}",
-                _activeSightings, _settlementsWarned));
-
-            WarAiLog.Write("Effect", string.Format(
-                "defenders vanilla overlooked (nearby relief, player at full weight): {0} targets ({1:P0})",
-                _defenceCorrected, Share(_defenceCorrected)));
-
-            WarAiLog.Write("Effect", string.Format(
-                "targets made more tempting by a distracted owner: {0} ({1:P0}), averaging x{2:F2}",
-                _exposureExploited, Share(_exposureExploited), Average(_exposureSum, _exposureExploited)));
-
-            // Both numbers matter: all-damped means the realm is blind and every
-            // attack is being discouraged equally, which is no discrimination at all.
-            WarAiLog.Write("Effect", string.Format(
-                "targets judged on what was known: {0}, of which {1} were less than certain ({2:P0}); average confidence x{3:F2}",
-                _knowledgeJudged, _knowledgeDamped,
-                _knowledgeJudged > 0 ? (float)_knowledgeDamped / _knowledgeJudged : 0f,
-                Average(_knowledgeSum, _knowledgeJudged)));
-
-            // Per realm, since a dominant kingdom and a struggling one see quite
-            // different odds and each should judge overkill by its own experience.
-            foreach (KeyValuePair<IFaction, RatioAccumulator> pair in Ratios)
-            {
-                if (pair.Key != null && pair.Value.Typical > DefaultTypicalRatio * 1.1f)
-                {
-                    WarAiLog.Write("Effect", string.Format(
-                        "  {0} typically fights at {1:F2}:1, so overkill is measured from there",
-                        pair.Key.Name, pair.Value.Typical));
-                }
-            }
-
-            // Where the hysteresis path breaks: each number is a stage, so the drop
-            // between two of them is the answer.
-            WarAiLog.Write("Effect", string.Format(
-                "targets vanilla rejected: {0} ({1} of them by a lord already pursuing it); "
-                + "of those, {2} had a remembered rating, {3} were too stale, {4} had odds too poor",
-                _rejected, _rejectedWhilePursuing, _rejectedWithMemory, _rejectedMemoryStale, _rejectedOddsTooBad));
-
+            // The compact log keeps the day's tally for the weekly summary; the
+            // counters are reset below in either mode.
+            WarAiLog.Digest.AddEffectDay(_scored, _floorHit, _overkillDamped, _knowledgeDamped,
+                _pursuitHeld, _hysteresisHeld, _defenceCorrected);
             Reset();
         }
 
-        private static float Share(int count)
+        /// <summary>
+        /// Files the day's counters under the features of the daily summary. Read on the main
+        /// thread at the day's end; the scoring path that fills them runs on the AI thread.
+        /// </summary>
+        private static void FeedDaySummary()
         {
-            return _scored > 0 ? (float)count / _scored : 0f;
-        }
+            DaySummary day = WarAiLog.Day;
 
-        /// <summary>Mean weight over the cases it applied to; 1 (neutral) when there were none.</summary>
-        private static float Average(float sum, int count)
-        {
-            return count > 0 ? sum / count : 1f;
+            day.Add(DayFeatures.Degreed, DaySummary.Decisions, _scored);
+            day.Add(DayFeatures.Degreed, DayFeatures.Overkill, _overkillDamped);
+            day.Add(DayFeatures.Degreed, DayFeatures.Floor, _floorHit);
+            day.Add(DayFeatures.Degreed, DayFeatures.FrontOn, _frontBoosted);
+            day.Add(DayFeatures.Degreed, DayFeatures.FrontOff, _frontDamped);
+
+            day.Add(DayFeatures.Coordination, DaySummary.Decisions, _scored);
+            day.Add(DayFeatures.Coordination, DayFeatures.Steered, _coordDiverted);
+            day.Add(DayFeatures.Coordination, DayFeatures.Nudged, _coordEncouraged);
+
+            day.Add(DayFeatures.Holdability, DaySummary.Decisions, _scored);
+            day.Add(DayFeatures.Holdability, DayFeatures.Salients, _salientPenalised);
+            day.Add(DayFeatures.Holdability, DayFeatures.Consolidations, _consolidationRewarded);
+
+            // Where the hysteresis path breaks: each number is a stage, so the drop between
+            // two of them is the answer.
+            day.Add(DayFeatures.Hysteresis, DaySummary.Decisions, _rejected);
+            day.Add(DayFeatures.Hysteresis, DayFeatures.PursuitHeld, _pursuitHeld);
+            day.Add(DayFeatures.Hysteresis, DayFeatures.Rescued, _hysteresisHeld);
+            day.Add(DayFeatures.Hysteresis, DayFeatures.RejectedPursuing, _rejectedWhilePursuing);
+            day.Add(DayFeatures.Hysteresis, DayFeatures.RejectedRemembered, _rejectedWithMemory);
+            day.Add(DayFeatures.Hysteresis, DayFeatures.RejectedStale, _rejectedMemoryStale);
+            day.Add(DayFeatures.Hysteresis, DayFeatures.RejectedOdds, _rejectedOddsTooBad);
+
+            // Both numbers matter: all damped means the realm is blind and every attack is
+            // discouraged equally, which is no discrimination at all.
+            day.Add(DayFeatures.Knowledge, DaySummary.Decisions, _knowledgeJudged);
+            day.Add(DayFeatures.Knowledge, DayFeatures.LessCertain, _knowledgeDamped);
+
+            day.Add(DayFeatures.Distraction, DaySummary.Decisions, _scored);
+            day.Add(DayFeatures.Distraction, DayFeatures.Exploited, _exposureExploited);
+
+            day.Add(DayFeatures.Nearby, DaySummary.Decisions, _scored);
+            day.Add(DayFeatures.Nearby, DayFeatures.Overlooked, _defenceCorrected);
+
+            day.Set(DayFeatures.Sighting, DayFeatures.Reports, _activeSightings);
+            day.Set(DayFeatures.Sighting, DayFeatures.Warned, _settlementsWarned);
+
+            day.Add(DayFeatures.Focus, DayFeatures.Preferred, _focusPreferred);
+            day.Add(DayFeatures.Focus, DayFeatures.Damped, _focusDamped);
+
+            day.Add(DayFeatures.GatewayDefence, DaySummary.Decisions, _gatewayDefence);
+            day.Add(DayFeatures.GatewayDefence, DayFeatures.Posted, _gatewayDefence);
+
+            day.Add(DayFeatures.Bandits, DaySummary.Decisions, _banditHunts);
+            day.Add(DayFeatures.Bandits, DayFeatures.Hunts, _banditHunts);
         }
 
         private static void Reset()
         {
             _scored = 0;
             _overkillDamped = 0;
-            _overkillSum = 0f;
             _frontBoosted = 0;
             _frontDamped = 0;
             _coordDiverted = 0;
@@ -501,10 +471,8 @@ namespace CoherentWarAI.Diagnostics
             _pursuitHeld = 0;
             _defenceCorrected = 0;
             _exposureExploited = 0;
-            _exposureSum = 0f;
             _knowledgeJudged = 0;
             _knowledgeDamped = 0;
-            _knowledgeSum = 0f;
 
             // Carry each realm's observed odds forward as its new baseline, so the
             // threshold tracks the campaign rather than resetting each day.

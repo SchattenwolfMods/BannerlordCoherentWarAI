@@ -255,10 +255,11 @@ namespace CoherentWarAI.Settings
         public bool EnableLogging = true;
 
         /// <summary>
-        /// Write every decision as its own line (the diagnostics log the test tools parse)
-        /// instead of the compact log with weekly summaries.
+        /// Write every new or changed decision as its own line (the detailed log the test tools
+        /// parse, with a daily summary per feature) instead of the compact log with weekly
+        /// summaries. On by default until the public release; the compact log is the off position.
         /// </summary>
-        public bool DetailedDecisionLog = false;
+        public bool DetailedDecisionLog = true;
 
         /// <summary>
         /// Log every target-scoring decision. Very noisy - that path runs hundreds

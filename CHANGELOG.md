@@ -7,6 +7,16 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- Decision log (T-0625): the detailed log is the default again until the public release (MCM
+  "Detailed decision log"; the compact log is the off position). It now opens with a session
+  header (mod version, git commit, game version, every setting as `[Settings] name=value`, later
+  changes logged), writes a decision once when it is new or changed and only counts repeats, has
+  one posture line per realm and day (with the marshals) plus lines only for role changes, a
+  daily summary with one `[Day]` line per switched-on feature (`0 today` when idle), `[UI]` lines
+  for opening, closing and clicks in the defense panel, the war situation window and the recall
+  button, and is capped at 10 MB per file (older half kept as `CoherentWarAI.part1.log`).
+  `tools/Check-CommandLog.ps1` and `tools/Compare-Ac25a.ps1` read the new and the old format.
+  The `[Effect]` block is replaced by the summary lines.
 - Decision log: compact by default. It now holds outcomes, changes, weekly summaries and
   errors. The line-by-line log is still available with the new MCM switch "Detailed decision
   log" (`DetailedDecisionLog`, off by default, also for existing settings files).
