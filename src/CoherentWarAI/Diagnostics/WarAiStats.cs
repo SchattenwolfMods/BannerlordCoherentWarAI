@@ -121,9 +121,11 @@ namespace CoherentWarAI.Diagnostics
         /// Logs and clears today's contention, independent of whether any offensive scoring
         /// happened. Always writes one line - also when the count is zero - because an absent
         /// line would be indistinguishable from a counter that never ran, and the in-game
-        /// acceptance criteria (Slice 1 AC13, Slice 2a AC23) need a checkable "0".
+        /// acceptance criteria (Slice 1 AC13, Slice 2a AC23) need a checkable "0". The one
+        /// exception is the <paramref name="partial"/> block of a game that ends mid-day: its
+        /// zero says nothing, and the checks would read it as a day on which the counter was dead.
         /// </summary>
-        private static void FlushContention()
+        private static void FlushContention(bool partial)
         {
             int trackedParties = _partyWrites.TrackedPartyCount;
             List<WriteContention<MobileParty, WriteChannel>> clashes = _partyWrites.Contentions();
@@ -146,7 +148,7 @@ namespace CoherentWarAI.Diagnostics
                     "{0} part{1} written by more than one subsystem today: {2}",
                     contentions, contentions == 1 ? "y" : "ies", string.Join(", ", named.ToArray())));
             }
-            else
+            else if (!partial)
             {
                 // The checks of the detailed log need the explicit zero; the compact log
                 // only reports contention when there is some.
@@ -425,12 +427,12 @@ namespace CoherentWarAI.Diagnostics
         /// feature lines of the daily summary (<see cref="WarAiLog.EndDaySummary"/> writes them,
         /// "0 today" included), the compact log keeps it for the weekly summary.
         /// </summary>
-        public static void FlushDaily()
+        public static void FlushDaily(bool partial = false)
         {
             // Independent of offensive scoring below: contention can happen on a day
             // with zero attacks (e.g. an all-defensive realm), so it is not gated by
             // the same "nothing to report" early return.
-            FlushContention();
+            FlushContention(partial);
 
             lock (WarAiLog.Gate)
             {
