@@ -460,6 +460,21 @@ Describe 'Check-CommandLog on the newer posture format' {
         (Get-Row $json 'AC26').verdict | Should Be 'PASS'
     }
 
+    # Fixed roles off: only marshals have a role line, a lord who loses the post reads "no role" and may patrol.
+    It 'passes when the order names a lord who lost the marshal post with the fixed roles off' {
+        $noRoles = '[Posture] Vlandia: 10 parties, 2 war(s), 0 % of realm threatened -> 10 may attack, 0 defend'
+        $order = '[Command] Aldric [id=lord_9] orders Dorn [id=lord_2] to patrol (10, 20) near Ostican, recipient is defender'
+        $lines = $head +
+            (Get-DaySummary 1 0) + '=== Year 1084, Summer 1 - war posture ===' + "$noRoles; marshals: Dorn [id=lord_2]" +
+            '[Posture]   MARSHAL: Dorn [id=lord_2] (strength 100, valor 1)' + $delegations +
+            (Get-DaySummary 2 18) + '=== Year 1084, Summer 2 - war posture ===' + "$noRoles; marshals: Cedd [id=lord_1]" +
+            '[Posture]   MARSHAL: Cedd [id=lord_1] (strength 200, valor 0)' +
+            '[Posture]   no role: Dorn [id=lord_2] (strength 100, valor 1) - was MARSHAL' + $order
+        $json = Join-Path $dir 'no-role.json'
+        Invoke-Checker (Write-Log 'no-role.log' $lines) 'WarSails' $json | Should Be 0
+        (Get-Row $json 'AC26').verdict | Should Be 'PASS'
+    }
+
     It 'reads a compact-switch marker in the new header like before' {
         $lines = @($head | ForEach-Object { $_ -replace 'detailed log: True', 'detailed log: False' }) + (Get-DaySummary 1 0)
         Invoke-Checker (Write-Log 'new-compact.log' $lines) 'WarSails' (Join-Path $dir 'new-compact.json') | Should Be 1

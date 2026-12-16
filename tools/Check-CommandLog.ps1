@@ -485,6 +485,8 @@ else {
 # written only once (the same lord sent to the same port while his role - attacker, marshal,
 # defender, named at the end of the line - stays the same), so a day without an order line
 # for a lord does not mean he had none; a role change writes the order line again.
+# With the fixed roles off only the marshals have a role line; one who loses the post reads
+# "no role" and, like a defender, may patrol.
 #
 # Holder -> kingdom is carried forward across days: AppointHolder only logs
 # "<kingdom> delegates <Domain> to <hero>" the day the holder actually
@@ -494,7 +496,7 @@ else {
 $kingdomHeaderPattern = '^\[Posture\] (.+): \d+ parties, \d+ war\(s\), \d+ % of realm threatened -> \d+ may attack, \d+ defend(?:; marshals: (.*))?$'
 # Hero names may carry a trailing " [id=<StringId>]" (builds that log the hero id); the
 # patterns drop it so the names compare equal whether or not every line type has it.
-$postureNamePattern = '^\[Posture\]\s+(MARSHAL|attacks|defends): (.+?)(?: \[id=[^\]]+\])? \(strength'
+$postureNamePattern = '^\[Posture\]\s+(MARSHAL|attacks|defends|no role): (.+?)(?: \[id=[^\]]+\])? \(strength'
 $marshalItemPattern = '^(.+?)(?: \[id=[^\]]+\])?$'
 $delegatesAnyPattern = '^\[Command\] (.+) delegates (Naval|Defense|Offense) to (.+?)(?: \[id=[^\]]+\])?$'
 $ordersAnyPattern = '^\[Command\] (.+?)(?: \[id=[^\]]+\])? orders (.+?)(?: \[id=[^\]]+\])? to patrol \('
@@ -539,7 +541,7 @@ foreach ($day in $dayOrder) {
             $postureHero = $Matches[2]
             $carried = $null
             if ($roleDeltaKingdoms.ContainsKey($currentKingdom)) { $carried = $carriedAttackers[$currentKingdom] }
-            if ($postureRole -eq 'defends') {
+            if (@('defends', 'no role') -contains $postureRole) {
                 if ($null -ne $carried) { [void]$carried.Remove($postureHero) }
             }
             else {
