@@ -52,7 +52,8 @@ namespace CoherentWarAI.UI.WarSituation
                         continue;
                     }
                     snapshot.LordCount++;
-                    if (WarPostureBehavior.GetPosture(party) == Posture.Aggressive)
+                    // With the roles off nobody is held back: every lord may attack.
+                    if (!settings.EnableDefensivePosture || WarPostureBehavior.GetPosture(party) == Posture.Aggressive)
                     {
                         snapshot.AttackersAllowed++;
                     }

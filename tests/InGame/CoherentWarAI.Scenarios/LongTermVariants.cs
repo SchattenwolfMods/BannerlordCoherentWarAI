@@ -63,7 +63,7 @@ namespace CoherentWarAI.Scenarios
             return new Definition(name, true, groups);
         }
 
-        /// <summary>Every feature off except the named switches.</summary>
+        /// <summary>Every feature off except the named switches, which are on even when the code has them off by default.</summary>
         private static Definition Only(string name, params string[][] groups)
         {
             return new Definition(name, false, groups);
@@ -182,7 +182,7 @@ namespace CoherentWarAI.Scenarios
             }
 
             bool named = definition.Switches.Contains(name);
-            return definition.StartsFromOn != named && codeDefault;
+            return definition.StartsFromOn ? codeDefault && !named : named;
         }
 
         /// <summary>Names of the bool switches that differ from the expectation; empty when the variant is in force.</summary>

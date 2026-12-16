@@ -7,6 +7,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- "Lords defend by default" (`EnableDefensivePosture`) is now off by default (T-0632). In
+  test campaigns realms defended more without the fixed roles: army time spent defending
+  0.3 % -> 6.7 %, other lords reacting to a siege 34 % -> 62 % (medians of three 84-day
+  runs). Switch it back on under Mod Options -> Coherent War AI -> "1. Defence first".
+- War situation window: with the fixed roles off, "Lords who may attack" counts every lord
+  instead of none.
 - Decision log (T-0625): the detailed log is the default again until the public release (MCM
   "Detailed decision log"; the compact log is the off position). It now opens with a session
   header (mod version, git commit, game version, every setting as `[Settings] name=value`, later
