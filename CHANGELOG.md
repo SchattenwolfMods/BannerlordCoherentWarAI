@@ -15,7 +15,10 @@ All notable changes to this project are documented in this file. The format foll
   new default once; the first campaign start then logs "Lords defend by default: on -> off
   (T-0632 default change)". All other saved values stay, and saves are not touched.
 - War situation window: with the fixed roles off, "Lords who may attack" counts every lord
-  instead of none.
+  instead of none. The decision log likewise counts every lord as "may attack" and names only
+  the marshals as a role.
+- Bandit hunt: with the fixed roles off, every lord without another job counts as free for it,
+  not only the defenders.
 - Decision log (T-0625): the detailed log is the default again until the public release (MCM
   "Detailed decision log"; the compact log is the off position). It now opens with a session
   header (mod version, git commit, game version, every setting as `[Settings] name=value`, later

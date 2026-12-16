@@ -194,13 +194,16 @@ namespace CoherentWarAI.Behaviors
             int aggressiveSlots = PosturePlanner.AggressiveSlotCount(
                 _candidates.Count, threatRatio, settings.AggressiveShare, settings.MinimumDefenders);
 
+            // Without the fixed roles the slots only bound the pool the marshals come from; nobody is held back.
+            int mayAttack = settings.EnableFixedRoles ? aggressiveSlots : _candidates.Count;
+
             // The detailed log writes this realm's daily line once the marshals are known
             // (LogRealmDay); the compact log averages it per realm and reports it weekly.
             if (WarAiLog.Summarizing)
             {
                 // The compact log averages this per realm and reports it weekly.
                 WarAiLog.Digest.AddPosture(kingdom.Name.ToString(), _candidates.Count, kingdom.FactionsAtWarWith.Count,
-                    threatRatio, aggressiveSlots, _candidates.Count - aggressiveSlots);
+                    threatRatio, mayAttack, _candidates.Count - mayAttack);
             }
 
             List<MobileParty> attackers = new List<MobileParty>();
@@ -239,7 +242,7 @@ namespace CoherentWarAI.Behaviors
             int marshalCount = AppointMarshals(kingdom, attackers, settings);
             if (WarAiLog.Diagnostics)
             {
-                LogRealmDay(kingdom, attackers, marshalCount, threatRatio, aggressiveSlots);
+                LogRealmDay(kingdom, attackers, marshalCount, threatRatio, mayAttack, settings.EnableFixedRoles);
             }
         }
 
@@ -248,9 +251,10 @@ namespace CoherentWarAI.Behaviors
         /// wars, threat, how many may attack, who the marshals are), and a line per lord only
         /// when his role changed - became marshal, released to attack, back to defence. The
         /// first sight of a lord on defence is the default and says nothing. A lord keeps the
-        /// role of his last line until the next one.
+        /// role of his last line until the next one. Without the fixed roles only the marshals
+        /// have a role; a lord who loses the post then reads "no role".
         /// </summary>
-        private void LogRealmDay(Kingdom kingdom, List<MobileParty> attackers, int marshalCount, float threatRatio, int aggressiveSlots)
+        private void LogRealmDay(Kingdom kingdom, List<MobileParty> attackers, int marshalCount, float threatRatio, int mayAttack, bool fixedRoles)
         {
             List<string> marshalNames = new List<string>(marshalCount);
             HashSet<MobileParty> attackerSet = new HashSet<MobileParty>();
@@ -269,11 +273,11 @@ namespace CoherentWarAI.Behaviors
             WarAiLog.Write("Posture", string.Format(
                 "{0}: {1} parties, {2} war(s), {3:P0} of realm threatened -> {4} may attack, {5} defend; marshals: {6}",
                 kingdom.Name, _candidates.Count, kingdom.FactionsAtWarWith.Count,
-                threatRatio, aggressiveSlots, _candidates.Count - aggressiveSlots,
+                threatRatio, mayAttack, _candidates.Count - mayAttack,
                 marshalNames.Count == 0 ? "none" : string.Join(", ", marshalNames.ToArray())));
             WarAiLog.Count(DayFeatures.Posture, DayFeatures.Realms);
-            WarAiLog.Count(DayFeatures.Posture, DayFeatures.MayAttack, aggressiveSlots);
-            WarAiLog.Count(DayFeatures.Posture, DayFeatures.Defend, _candidates.Count - aggressiveSlots);
+            WarAiLog.Count(DayFeatures.Posture, DayFeatures.MayAttack, mayAttack);
+            WarAiLog.Count(DayFeatures.Posture, DayFeatures.Defend, _candidates.Count - mayAttack);
             WarAiLog.Count(DayFeatures.Marshal, DayFeatures.Marshals, marshalCount);
 
             HashSet<MobileParty> marshalSet = new HashSet<MobileParty>();
@@ -286,8 +290,8 @@ namespace CoherentWarAI.Behaviors
             {
                 Hero lord = party.LeaderHero;
                 bool isMarshal = marshalSet.Contains(party);
-                bool attacks = attackerSet.Contains(party);
-                string role = isMarshal ? "MARSHAL" : attacks ? "attacks" : "defends";
+                bool attacks = fixedRoles ? attackerSet.Contains(party) : isMarshal;
+                string role = isMarshal ? "MARSHAL" : attacks ? "attacks" : fixedRoles ? "defends" : "no role";
 
                 bool news = WarAiLog.IsNewDecision(DayFeatures.Posture, lord.StringId, role, null, out DecisionObservation seen);
                 if (attacks)
