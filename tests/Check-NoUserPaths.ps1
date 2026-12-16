@@ -11,7 +11,7 @@
 .EXAMPLE
     powershell -NoProfile -File tests\Check-NoUserPaths.ps1 -Path <module folder>\bin\Win64_Shipping_Client
     Exit code 0 = no user folder path found, 1 = found, 2 = -Path is not a folder or holds no .dll/.pdb,
-    3 = a file could not be read.
+    3 = a file or folder could not be read.
 #>
 param(
     [Parameter(Mandatory)][string]$Path
@@ -23,7 +23,14 @@ if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
     exit 2
 }
 # -Include is ignored together with -LiteralPath in Windows PowerShell 5.1, so filter by extension instead.
-$files = @(Get-ChildItem -LiteralPath $Path -Recurse -File | Where-Object { @('.dll', '.pdb') -contains $_.Extension.ToLowerInvariant() })
+try {
+    $files = @(Get-ChildItem -LiteralPath $Path -Recurse -File -ErrorAction Stop | Where-Object { @('.dll', '.pdb') -contains $_.Extension.ToLowerInvariant() })
+}
+catch {
+    # A subfolder that is skipped silently would let a partial scan pass.
+    Write-Output ('a folder under -Path cannot be read ({0})' -f $_.Exception.GetType().Name)
+    exit 3
+}
 if ($files.Count -eq 0) {
     Write-Output 'no .dll or .pdb under the -Path folder'
     exit 2
