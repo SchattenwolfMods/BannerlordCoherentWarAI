@@ -23,32 +23,47 @@ namespace CoherentWarAI.Models
         public override int CalculateDailyTroopXpBonus(Town town)
         {
             int vanilla = Base.CalculateDailyTroopXpBonus(town);
+            int drill;
+            float gateway;
+            float threat;
             try
             {
-                int drill = CoherentBorderDrill.DrillXp(town?.Settlement, out float gateway, out float threat);
+                drill = CoherentBorderDrill.DrillXp(town?.Settlement, out gateway, out threat);
                 if (drill <= 0)
                 {
                     return vanilla;
                 }
-
-                // Vanilla asks once per fortification per day, so this is one line a day per fief.
-                Settlement settlement = town.Settlement;
-                if (WarAiLog.Diagnostics)
-                {
-                    LogGrant(settlement, drill, gateway, threat);
-                }
-                else if (WarAiLog.Summarizing)
-                {
-                    // The compact log counts the grants and reports them weekly.
-                    WarAiLog.Digest.AddDrill(settlement.StringId, drill, gateway);
-                }
-                return vanilla + drill;
             }
             catch (Exception exception)
             {
                 WarAiLog.ErrorOnce("DrillXp.CalculateDailyTroopXpBonus", exception);
                 return vanilla;
             }
+
+            // The answer is settled before anything is logged: a fault in the log must never cost the bonus.
+            int result = vanilla + drill;
+            if (WarAiLog.Enabled)
+            {
+                try
+                {
+                    // Vanilla asks once per fortification per day, so this is one line a day per fief.
+                    Settlement settlement = town.Settlement;
+                    if (WarAiLog.Diagnostics)
+                    {
+                        LogGrant(settlement, drill, gateway, threat);
+                    }
+                    else if (WarAiLog.Summarizing)
+                    {
+                        // The compact log counts the grants and reports them weekly.
+                        WarAiLog.Digest.AddDrill(settlement.StringId, drill, gateway);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    WarAiLog.ErrorOnce("DrillXp.Log", exception);
+                }
+            }
+            return result;
         }
 
         /// <summary>
@@ -60,10 +75,13 @@ namespace CoherentWarAI.Models
         private static void LogGrant(Settlement settlement, int drill, float gateway, float threat)
         {
             CoherentWarAISettings settings = CoherentWarAISettings.Current;
-            int gold = SurchargeGold(settlement, drill, settings);
+            int? gold = SurchargeGold(settlement, drill, settings);
             WarAiLog.Count(DayFeatures.Drill, DayFeatures.Fiefs);
             WarAiLog.Count(DayFeatures.Drill, DayFeatures.Xp, drill);
-            WarAiLog.Count(DayFeatures.Drill, DayFeatures.Gold, gold);
+            if (gold.HasValue)
+            {
+                WarAiLog.Count(DayFeatures.Drill, DayFeatures.Gold, gold.Value);
+            }
 
             string band = drill * 3 <= settings.BorderDrillMaxXp ? "light" : drill * 3 <= settings.BorderDrillMaxXp * 2 ? "firm" : "hard";
             if (!WarAiLog.IsNewDecision(DayFeatures.Drill, settlement.StringId, "drill " + band, null, out DecisionObservation seen))
@@ -75,18 +93,18 @@ namespace CoherentWarAI.Models
             WarAiLog.Write("Drill", settlement.Name + " (" + settlement.MapFaction?.Name + ") +" + drill
                 + " XP (" + band + "), gateway " + gateway.ToString("0.00", invariant)
                 + ", threat " + threat.ToString("0.00", invariant)
-                + ", about " + gold + " gold a day extra wage"
+                + (gold.HasValue ? ", about " + gold.Value + " gold a day extra wage" : ", extra wage unknown")
                 + (seen.Verdict == DecisionVerdict.Changed ? ", was " + seen.Previous : string.Empty));
         }
 
-        /// <summary>The wage surcharge the drill adds for this garrison, estimated from the wage below ours (0 when unknown).</summary>
-        private static int SurchargeGold(Settlement settlement, int drill, CoherentWarAISettings settings)
+        /// <summary>The wage surcharge the drill adds for this garrison, estimated from the wage below ours (null when unknown).</summary>
+        private static int? SurchargeGold(Settlement settlement, int drill, CoherentWarAISettings settings)
         {
             MobileParty garrison = settlement.Town?.GarrisonParty;
             CoherentPartyWageModel wage = CoherentPartyWageModel.Instance;
             if (garrison == null || wage == null || !wage.TryBaseWage(garrison, null, out _, out float baseNumber))
             {
-                return 0;
+                return null;
             }
             return (int)Math.Round(baseNumber * GarrisonDrillPlanner.WageSurchargeFactor(drill, settings.BorderDrillWagePerXp));
         }

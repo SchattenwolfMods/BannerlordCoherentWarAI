@@ -19,7 +19,11 @@ namespace CoherentWarAI.Logic
         /// <summary>10 MB per file, so at most about 20 MB per session.</summary>
         public const long DefaultCapBytes = 10L * 1024 * 1024;
 
+        /// <summary>How much more may be appended after a failed rotation before the next try.</summary>
+        public const long RetryAfterBytes = 1024 * 1024;
+
         private long _headerBytes;
+        private long _retryAtBytes;
 
         public LogRotationPolicy(long capBytes = DefaultCapBytes)
         {
@@ -42,7 +46,17 @@ namespace CoherentWarAI.Logic
         /// </summary>
         public bool ShouldRotate(long pendingBytes)
         {
-            return BytesInFile > _headerBytes && BytesInFile + pendingBytes > CapBytes;
+            return BytesInFile > _headerBytes && BytesInFile + pendingBytes > CapBytes && BytesInFile >= _retryAtBytes;
+        }
+
+        /// <summary>
+        /// The move to the part file failed (the file is held open elsewhere): keep appending to
+        /// the current file and say <see cref="ShouldRotate"/> again only after
+        /// <see cref="RetryAfterBytes"/> more were written, not on every flush.
+        /// </summary>
+        public void RotationFailed()
+        {
+            _retryAtBytes = BytesInFile + RetryAfterBytes;
         }
 
         /// <summary>Records that <paramref name="bytes"/> were appended to the current file.</summary>
@@ -56,6 +70,7 @@ namespace CoherentWarAI.Logic
         {
             _headerBytes = headerBytes;
             BytesInFile = headerBytes;
+            _retryAtBytes = 0;
         }
 
         /// <summary>The file a full log moves to: <c>CoherentWarAI.log</c> becomes <c>CoherentWarAI.part1.log</c>.</summary>

@@ -149,6 +149,8 @@
     <Compile Include="Logic\LogRotationPolicy.cs" />
     <Compile Include="Logic\SettingsSnapshot.cs" />
     <Compile Include="Logic\DaySummary.cs" />
+    <Compile Include="Logic\LogFigures.cs" />
+    <Compile Include="Behaviors\DaySummaryBehavior.cs" />
     <Compile Include="Models\CoherentArmyManagementModel.cs" />
     <Compile Include="Diagnostics\ErrorOnceGate.cs" />
     <Compile Include="Diagnostics\SessionHeader.cs" />

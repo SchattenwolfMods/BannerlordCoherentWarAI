@@ -27,6 +27,11 @@ namespace CoherentWarAI
             base.OnGameEnd(game);
             DefensePanelLauncher.Close();
             WarSituationLauncher.Close();
+            // Quitting mid-day must not lose the day's counters: write them as a partial block.
+            if (game.GameType is Campaign && WarAiLog.FilePath != null)
+            {
+                DaySummaryBehavior.WriteBlock(true);
+            }
             // Quitting mid-week must not lose what the compact log has collected so far.
             WarAiLog.WriteDigest();
             WarAiLog.Flush();
@@ -85,6 +90,8 @@ namespace CoherentWarAI
                 // prepends event listeners, so the last one registered fires first.
                 // Settings must be applied before anything reads them, so settings
                 // sync is registered last.
+                // Registered first, so it runs last: the day summary closes the daily tick chain.
+                campaignStarter.AddBehavior(new DaySummaryBehavior());
                 campaignStarter.AddBehavior(new DefensePanelBehavior());
                 campaignStarter.AddBehavior(new OutcomeLogBehavior());
                 campaignStarter.AddBehavior(new GuardPatrolBehavior());

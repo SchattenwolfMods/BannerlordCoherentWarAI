@@ -80,5 +80,34 @@ namespace CoherentWarAI.Tests
         {
             Assert.Throws<System.ArgumentOutOfRangeException>(() => new LogRotationPolicy(0));
         }
+
+        [Fact]
+        public void AfterAFailedRotation_TriesAgainOnlyAfterMoreBytesWereWritten()
+        {
+            var policy = new LogRotationPolicy(1000);
+            policy.StartedFile(100);
+            policy.Added(950);
+            Assert.True(policy.ShouldRotate(100));
+
+            policy.RotationFailed();
+            Assert.False(policy.ShouldRotate(100));
+            policy.Added(LogRotationPolicy.RetryAfterBytes - 1);
+            Assert.False(policy.ShouldRotate(100));
+            policy.Added(1);
+            Assert.True(policy.ShouldRotate(100));
+        }
+
+        [Fact]
+        public void AfterASuccessfulNewFile_ARetryBackoffIsGone()
+        {
+            var policy = new LogRotationPolicy(1000);
+            policy.StartedFile(100);
+            policy.Added(950);
+            policy.RotationFailed();
+
+            policy.StartedFile(100);
+            policy.Added(950);
+            Assert.True(policy.ShouldRotate(100));
+        }
     }
 }

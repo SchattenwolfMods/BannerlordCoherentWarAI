@@ -171,11 +171,12 @@ namespace CoherentWarAI.Behaviors
             int shown = ranked.Count < 15 ? ranked.Count : 15;
 
             // The map rarely changes from one day to the next, so the table is written when its
-            // members change (a gateway moved into or out of the top, another realm took one) and
-            // otherwise only counted; values that merely drift do not make it a new table.
+            // members or their values change (a gateway moved into or out of the top, another realm
+            // took one, a gate value moved by a tenth or more) and otherwise only counted; values
+            // that merely drift within a tenth do not make it a new table.
             List<Settlement> playerFiefs = PlayerFortifications();
             WarAiLog.CountLevel(DayFeatures.Gateways, DayFeatures.Ranked, ranked.Count);
-            if (!WarAiLog.IsNewDecision(DayFeatures.Gateways, "table", TableSignature(ranked, shown, playerFiefs), null, out _))
+            if (!WarAiLog.IsNewDecision(DayFeatures.Gateways, "table", TableSignature(ranked, shown, playerFiefs, scores), null, out _))
             {
                 return;
             }
@@ -200,19 +201,19 @@ namespace CoherentWarAI.Behaviors
             WarAiLog.Flush();
         }
 
-        /// <summary>Who is in the table and under which realm, without the values: the identity the dedup compares.</summary>
-        private static string TableSignature(List<KeyValuePair<Settlement, float>> ranked, int shown, List<Settlement> playerFiefs)
+        /// <summary>Who is in the table, under which realm and at which gate value in steps of 0.1: the identity the dedup compares.</summary>
+        private static string TableSignature(List<KeyValuePair<Settlement, float>> ranked, int shown, List<Settlement> playerFiefs, Dictionary<Settlement, float> scores)
         {
             List<string> members = new List<string>(shown + playerFiefs.Count);
             for (int i = 0; i < shown; i++)
             {
-                members.Add(ranked[i].Key.StringId + "@" + ranked[i].Key.MapFaction?.StringId);
+                members.Add(ranked[i].Key.StringId + "@" + ranked[i].Key.MapFaction?.StringId + "=" + LogFigures.Tenth(ranked[i].Value));
             }
             members.Sort(string.CompareOrdinal);
             List<string> own = new List<string>(playerFiefs.Count);
             foreach (Settlement fief in playerFiefs)
             {
-                own.Add(fief.StringId);
+                own.Add(fief.StringId + "=" + (scores.TryGetValue(fief, out float gate) ? LogFigures.Tenth(gate) : "?"));
             }
             own.Sort(string.CompareOrdinal);
             return "top " + shown + ": " + string.Join(",", members.ToArray()) + " | yours: " + string.Join(",", own.ToArray());
