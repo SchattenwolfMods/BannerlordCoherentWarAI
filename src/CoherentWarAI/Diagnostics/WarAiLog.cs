@@ -44,6 +44,7 @@ namespace CoherentWarAI.Diagnostics
         private static int _continuations;
         private static readonly List<string> InitLines = new List<string>();
         private static string _path;
+        private static LogFileSet _files;
         private static bool _failed;
 
         /// <summary>Turn logging off entirely; enabled by default.</summary>
@@ -270,38 +271,17 @@ namespace CoherentWarAI.Diagnostics
                 _path = Path.Combine(directory, "CoherentWarAI.log");
 
                 // Keep one previous run around; a fresh file per session keeps the
-                // trace readable instead of growing without bound. A session that
-                // outgrew the size cap left its older half in the part file: the previous
-                // log is that half followed by the rest.
-                string previous = Path.Combine(directory, "CoherentWarAI.previous.log");
-                string part = LogRotationPolicy.PartPath(_path);
-                if (File.Exists(part))
-                {
-                    File.Copy(part, previous, overwrite: true);
-                    File.Delete(part);
-                    if (File.Exists(_path))
-                    {
-                        using (FileStream target = new FileStream(previous, FileMode.Append, FileAccess.Write))
-                        using (FileStream rest = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                        {
-                            rest.CopyTo(target);
-                        }
-                    }
-                }
-                else if (File.Exists(_path))
-                {
-                    File.Copy(_path, previous, overwrite: true);
-                }
-
+                // trace readable instead of growing without bound (file work: LogFileSet).
+                _files = new LogFileSet(_path);
                 string first = "CoherentWarAI log - started " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + Environment.NewLine;
-                File.WriteAllText(_path, first, Encoding.UTF8);
-                Rotation.StartedFile(Encoding.UTF8.GetPreamble().Length + Encoding.UTF8.GetByteCount(first));
+                Rotation.StartedFile(_files.StartSession(first));
             }
             catch (Exception)
             {
                 // Logging must never take the game down with it.
                 _failed = true;
                 _path = null;
+                _files = null;
             }
         }
 
@@ -625,7 +605,7 @@ namespace CoherentWarAI.Diagnostics
                         }
                     }
 
-                    File.AppendAllLines(_path, lines, Encoding.UTF8);
+                    _files.Append(lines);
                     Rotation.Added(pending);
                 }
                 catch (Exception)
@@ -659,7 +639,7 @@ namespace CoherentWarAI.Diagnostics
         /// </summary>
         private static void Rotate()
         {
-            string part = LogRotationPolicy.PartPath(_path);
+            string part = _files.PartPath;
             List<string> header;
             List<string> init;
             int fileNumber;
@@ -670,11 +650,7 @@ namespace CoherentWarAI.Diagnostics
                 fileNumber = _continuations + 2;
             }
 
-            if (File.Exists(part))
-            {
-                File.Delete(part);
-            }
-            File.Move(_path, part);
+            _files.MoveToPart();
 
             lock (Gate)
             {
@@ -694,12 +670,7 @@ namespace CoherentWarAI.Diagnostics
             long bytes = 0;
             try
             {
-                File.WriteAllLines(_path, lines, Encoding.UTF8);
-                bytes = Encoding.UTF8.GetPreamble().Length;
-                foreach (string line in lines)
-                {
-                    bytes += Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
-                }
+                bytes = _files.StartFile(lines);
             }
             catch (Exception exception)
             {

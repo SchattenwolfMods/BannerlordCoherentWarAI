@@ -147,6 +147,7 @@
     <Compile Include="Logic\LogDigest.cs" />
     <Compile Include="Logic\DecisionTracker.cs" />
     <Compile Include="Logic\LogRotationPolicy.cs" />
+    <Compile Include="Logic\LogFileSet.cs" />
     <Compile Include="Logic\SettingsSnapshot.cs" />
     <Compile Include="Logic\DaySummary.cs" />
     <Compile Include="Logic\LogFigures.cs" />

@@ -192,7 +192,32 @@ namespace CoherentWarAI.Models
                 ? ChokepointMapBehavior.GetGatewayScore(settlement)
                 : GarrisonPlanner.ChokepointScore(foreignNeighbors, friendlyNeighbors, settings.ChokepointSaturation);
 
-            return GarrisonPlanner.GarrisonMultiplier(threatFactor, chokepoint, settings.ChokepointGain);
+            float multiplier = GarrisonPlanner.GarrisonMultiplier(threatFactor, chokepoint, settings.ChokepointGain);
+            CountForDay(multiplier);
+            return multiplier;
+        }
+
+        /// <summary>
+        /// Daily summary: one more call of the model, and whether it raised or lowered vanilla's
+        /// number. Counts calls, not distinct fiefs. A fault here must never change the result.
+        /// </summary>
+        private static void CountForDay(float multiplier)
+        {
+            try
+            {
+                WarAiLog.Count(DayFeatures.Garrisons, DaySummary.Decisions);
+                if (multiplier > 1f)
+                {
+                    WarAiLog.Count(DayFeatures.Garrisons, DayFeatures.Raised);
+                }
+                else if (multiplier < 1f)
+                {
+                    WarAiLog.Count(DayFeatures.Garrisons, DayFeatures.Lowered);
+                }
+            }
+            catch (Exception)
+            {
+            }
         }
 
         /// <summary>
