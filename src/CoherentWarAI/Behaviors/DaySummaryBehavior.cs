@@ -40,7 +40,7 @@ namespace CoherentWarAI.Behaviors
             // target scoring, which runs regardless of what the other features do, so they must be
             // reported and reset even when nothing else runs.
             WarAiLog.BeginDaySummary(partial);
-            WarAiStats.FlushDaily();
+            WarAiStats.FlushDaily(partial);
             NavalInitiativeGuardModel.FlushDaily();
             WarAiLog.EndDaySummary();
             WarAiLog.Flush();
