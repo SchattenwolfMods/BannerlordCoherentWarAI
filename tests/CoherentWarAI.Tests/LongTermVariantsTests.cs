@@ -14,7 +14,7 @@ namespace CoherentWarAI.Tests
         private static readonly LongTermVariant[] All =
             Enum.GetValues(typeof(LongTermVariant)).Cast<LongTermVariant>().Where(v => v != LongTermVariant.None).ToArray();
 
-        // Switches that only show or report something, or (Holdability) are off by default.
+        // Switches that only show or report something, or (Holdability) belong to no tested group.
         private static readonly string[] NoEffectOnLords =
         {
             "EnableDefensePanel", "EnableWarMessages", "EnableWarSituationWindow", "ShowUnknownSettlementMarkers", "EnableHoldability"
@@ -54,7 +54,6 @@ namespace CoherentWarAI.Tests
         }
 
         [Theory]
-        [InlineData(LongTermVariant.OnlyPosture, LongTermVariant.NoPosture)]
         [InlineData(LongTermVariant.OnlyDoctrine, LongTermVariant.NoDoctrine)]
         [InlineData(LongTermVariant.OnlyOrders, LongTermVariant.NoOrders)]
         [InlineData(LongTermVariant.OnlyScoring, LongTermVariant.NoScoring)]
@@ -67,6 +66,14 @@ namespace CoherentWarAI.Tests
             Assert.NotEmpty(kept);
             Assert.Empty(kept.Intersect(rest));
             Assert.Equal(OnIn(LongTermVariant.On).OrderBy(n => n), kept.Union(rest).OrderBy(n => n));
+        }
+
+        [Fact]
+        public void ThePostureIsOffByDefaultButItsOwnVariantStillSwitchesItOn()
+        {
+            Assert.DoesNotContain("EnableDefensivePosture", OnIn(LongTermVariant.On));
+            Assert.Equal(OnIn(LongTermVariant.On).OrderBy(n => n), OnIn(LongTermVariant.NoPosture).OrderBy(n => n));
+            Assert.Equal(new[] { "EnableDefensivePosture" }, OnIn(LongTermVariant.OnlyPosture));
         }
 
         [Fact]

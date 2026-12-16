@@ -13,9 +13,7 @@ weakest, fights incoherent multi-front wars, and leaves realms undefended until
 they are already under attack. This mod addresses that through clean, additive
 overrides of the vanilla decision models:
 
-- **Defense first:** holding your own territory is the default job. Vanilla gives
-  AI lords no standing posture at all, so nobody guards anything until a
-  settlement is already under attack. This mod assigns each lord a daily posture:
+- **Fixed roles (optional, off by default):** gives every lord a daily posture:
   most lords defend, and only a limited number - scaled down as more of the realm
   comes under threat, and picked by strength and the lord's Valor - are released
   to attack. Defending lords never pick sieges or raids, attacking lords never
@@ -31,6 +29,12 @@ overrides of the vanilla decision models:
   (which decides how many lords may attack) is measured with the same per-fief
   measure the garrisons use: only hostile lord parties and armies near a fortification
   count, so bandits, caravans and villagers no longer keep a realm defensive.
+  Why it is off: in 84-day test campaigns (three seeds each, the player idle) armies spent
+  0.3 % of their time defending with the roles on and 6.7 % with them off, and 34 %
+  instead of 62 % of the other lords reacted to a siege of their realm (medians). Lords
+  released to attack never ride to a relief, and army leaders come from that group. To
+  switch it back on: Options -> Mod Options -> Coherent War AI -> "1. Defence first" ->
+  "Lords defend by default"; it works in a running campaign, without a restart.
 - **Marshal doctrine:** only a few designated marshals per realm raise armies, so
   the realm no longer fields many small, uncoordinated ones.
 - **Target selection:** de-greeds the target score so overwhelming a soft target

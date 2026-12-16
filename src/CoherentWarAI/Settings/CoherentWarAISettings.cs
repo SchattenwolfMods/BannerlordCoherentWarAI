@@ -41,8 +41,9 @@ namespace CoherentWarAI.Settings
         /// </summary>
         public float PursuitStickiness = EngagementHysteresis.DefaultPursuitStickiness;
 
-        // Slice B-def - defense-first posture.
-        public bool EnableDefensivePosture = true;
+        // Slice B-def - defense-first posture. Off by default: in the T-0632 test runs realms
+        // defended more without it (an attacking lord never relieves a siege).
+        public bool EnableDefensivePosture = false;
         public float AggressiveShare = PosturePlanner.DefaultAggressiveShare;
         public int MinimumDefenders = PosturePlanner.DefaultMinimumDefenders;
         public float ValorWeight = PosturePlanner.DefaultValorWeight;

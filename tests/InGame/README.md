@@ -66,7 +66,7 @@ Question: does the mod make the campaign AI wage war more coherently than vanill
 | `coherentwarai.longterm-on` | every `Enable*`/`Show*` switch at the default of the code (so leftovers in the saved MCM file cannot matter) |
 | `coherentwarai.longterm-off` | every `Enable*`/`Show*` switch off except `EnableLogging` and `EnableNavalCrashGuard`, plus `CoherentWarAISettings.Current.CountNearbyDefenders = false` (not on the MCM page; with it on the target score still gets the Visibility weight) |
 | `coherentwarai.longterm-nodrill` | like on, `EnableBorderDrill = false` |
-| `coherentwarai.longterm-noposture` | like on, `EnableDefensivePosture = false`: which part of a difference comes from the postures |
+| `coherentwarai.longterm-noposture` | like on, `EnableDefensivePosture = false`. Same as on since the posture is off by default; runs up to commit `9beb7bc` had it on in `on`, so never mix older and newer `on` runs |
 | `coherentwarai.longterm-nodoctrine` | like on, `EnableMarshalDoctrine = false`: every lord may raise an army |
 | `coherentwarai.longterm-noposture-nodoctrine` | both off |
 | `coherentwarai.longterm-only-<group>` | like off, but this feature group on: what does the group do alone? Groups: `posture`, `doctrine`, `orders` (chain of command, naval orders), `scoring` (target scores, hysteresis, coordination, enemy focus, sightings and knowledge), `fiefs` (garrisons, drill, guard patrols, route analysis, gateway defence), `bandits` |

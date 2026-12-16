@@ -39,9 +39,9 @@ namespace CoherentWarAI.Settings
         // --- 1. Defence first -------------------------------------------------
 
         [SettingPropertyBool("Lords defend by default", Order = 0, RequireRestart = false,
-            HintText = "Vanilla never assigns AI lords an objective, so nobody guards their realm until a settlement is already under attack. With this on, defending is the default and only a limited number are released to attack.")]
+            HintText = "Gives every lord a fixed daily role: most only defend, a limited number only attack. Off by default, because in long test campaigns realms defended more without it: lords released to attack never relieve a siege, and army leaders come from that group. The values below only matter while this is on.")]
         [SettingPropertyGroup(DefenceGroup, GroupOrder = 0)]
-        public bool EnableDefensivePosture { get; set; } = true;
+        public bool EnableDefensivePosture { get; set; } = false;
 
         [SettingPropertyFloatingInteger("Share allowed to attack", 0.05f, 1f, "0%", Order = 1, RequireRestart = false,
             HintText = "Fraction of a realm's lords released for offence when nothing is threatened. Shrinks automatically as more of the realm comes under threat. Cannot be set to zero: that would freeze every AI offensive in the game permanently.")]
