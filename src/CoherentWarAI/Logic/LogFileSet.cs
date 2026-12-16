@@ -76,16 +76,18 @@ namespace CoherentWarAI.Logic
 
         /// <summary>
         /// Moves the full current file to the part file, replacing an older part. Throws when it
-        /// cannot be moved (held open elsewhere); the current file is then untouched, but the
-        /// older part is already deleted (as before this class existed).
+        /// cannot be moved (held open elsewhere); both files are then untouched.
         /// </summary>
         public void MoveToPart()
         {
             if (File.Exists(PartPath))
             {
-                File.Delete(PartPath);
+                File.Replace(Path, PartPath, null);
             }
-            File.Move(Path, PartPath);
+            else
+            {
+                File.Move(Path, PartPath);
+            }
         }
 
         /// <summary>Writes a fresh current file holding <paramref name="lines"/>; returns its size in bytes, preamble included.</summary>

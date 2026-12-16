@@ -204,7 +204,7 @@ namespace CoherentWarAI.Tests
         }
 
         [Fact]
-        public void MoveToPart_WhenTheFileIsHeld_ThrowsAndLeavesTheCurrentFileUntouched()
+        public void MoveToPart_WhenTheFileIsHeld_ThrowsAndLeavesBothFilesUntouched()
         {
             if (!OperatingSystem.IsWindows())
             {
@@ -220,6 +220,7 @@ namespace CoherentWarAI.Tests
                 Assert.ThrowsAny<IOException>(() => files.MoveToPart());
             }
             Assert.Equal(new[] { "x" }, Lines(LogPath));
+            Assert.Equal(new[] { "older part" }, Lines(files.PartPath));
         }
     }
 }
