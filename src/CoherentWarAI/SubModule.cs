@@ -102,6 +102,7 @@ namespace CoherentWarAI
                 campaignStarter.AddBehavior(new DaySummaryBehavior());
                 campaignStarter.AddBehavior(new DefensePanelBehavior());
                 campaignStarter.AddBehavior(new OutcomeLogBehavior());
+                campaignStarter.AddBehavior(new EncounterLogBehavior());
                 campaignStarter.AddBehavior(new GuardPatrolBehavior());
                 campaignStarter.AddBehavior(new BanditHuntBehavior());
                 campaignStarter.AddBehavior(new SightingNetworkBehavior());

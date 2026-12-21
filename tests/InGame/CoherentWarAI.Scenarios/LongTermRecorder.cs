@@ -474,6 +474,7 @@ namespace CoherentWarAI.Scenarios
                 if (_started)
                 {
                     FinishEndedSieges(true);
+                    FlushArmyPasses();
                     WriteTotal(true);
                 }
             });
@@ -698,6 +699,7 @@ namespace CoherentWarAI.Scenarios
         {
             MarkArmyParticipation(attacker);
             MarkArmyParticipation(defender);
+            Guard("army-pass-battle", () => MarkPassBattle(mapEvent, attacker, defender));
             if (mapEvent != null && mapEvent.IsSiegeOutside && mapEvent.MapEventSettlement != null)
             {
                 SiegeRec rec;
@@ -787,6 +789,7 @@ namespace CoherentWarAI.Scenarios
             Guard("hourly-ended", () => FinishEndedSieges(false));
             Guard("hourly-relief", CheckReliefHourly);
             Guard("hourly-armies", HourlyArmies);
+            Guard("hourly-army-passes", HourlyArmyPasses);
             Guard("hourly-threats", HourlyThreats);
         }
 

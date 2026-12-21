@@ -88,6 +88,9 @@ DIRECTION = {
     "h7.owner_entered_share": "higher",
     "h7.others_entered_mean": "higher",
     "h7.def_siege_median": "higher",
+    "p7.pass_nobattle": "lower",
+    "p7.pass_near_nobattle": "lower",
+    "p7.pass_battle_share": "higher",
 }
 
 def parse_kv(line):
@@ -260,6 +263,10 @@ class Built:
             rec["_day"] = num(item, "day", 0.0)
             rec["_k"] = item.get("kingdom", "-")
             self.created.append(rec)
+        # army-pass: two armies of kingdoms at war came within the vanilla scan radius (episode, written at its end)
+        self.passes = [dict(i, _day=num(i, "day", 0.0), _k=i.get("ka", "-")) for i in keep(ev.get("army-pass", []))]
+        # Logs from before the pass telemetry have no marker: their pass metrics are "not measured", not 0.
+        self.pass_measured = bool(ev.get("army-pass-on"))
         self.depart = [dict(i, _day=num(i, "day", 0.0), _k=i.get("kingdom", "-")) for i in keep(ev.get("army-depart", []))]
 
         # threat episodes: start joined with its lords and end
@@ -367,10 +374,11 @@ class View:
                 out.append(item)
             return out
 
-        for name in ("owner", "sieges", "battles", "armies", "created", "depart", "episodes", "month", "lords_m",
+        for name in ("owner", "sieges", "battles", "armies", "created", "depart", "passes", "episodes", "month", "lords_m",
                      "troops_m", "drill_m", "pairs"):
             setattr(self, name, pick(getattr(built, name)))
         self.fiefs = built.run.fiefs
+        self.pass_measured = built.pass_measured
 
     def per_year(self, count):
         return count * YEAR / self.days
@@ -696,6 +704,46 @@ def c_created(v):
     return v.per_year(len(v.created))
 
 
+def _fought(p):
+    return num(p, "battle", 0.0) >= 1
+
+
+def _pass_nobattle(v):
+    """Episodes that ended because the armies drew apart again without a battle (not gone, peace or run end)."""
+    return [p for p in v.passes if not _fought(p) and p.get("end") == "sep"]
+
+
+def _pass_decided(v):
+    """Episodes that ended in a battle or in a pass without one."""
+    return [p for p in v.passes if _fought(p) or p.get("end") == "sep"]
+
+
+def _pass_near(p):
+    """The leaders came within a quarter of the scan radius."""
+    r = num(p, "r")
+    m = num(p, "min")
+    return r is not None and m is not None and m <= r / 4.0
+
+
+def c_pass_nobattle(v):
+    if not v.pass_measured:
+        return None
+    return v.per_year(len(_pass_nobattle(v)))
+
+
+def c_pass_near_nobattle(v):
+    if not v.pass_measured:
+        return None
+    return v.per_year(sum(1 for p in _pass_nobattle(v) if _pass_near(p)))
+
+
+def c_pass_battle_share(v):
+    decided = _pass_decided(v)
+    if not v.pass_measured or not decided:
+        return None
+    return sum(1 for p in decided if _fought(p)) / len(decided)
+
+
 HYPOTHESES = [
     ("H1 back-and-forth", [
         ("h1.owner_changes", "changes of kingdom per year", m_h1_owner),
@@ -784,6 +832,11 @@ HYPOTHESES = [
         ("p6.depart_men", "median men at departure", c_depart_men),
         ("p6.depart_parties", "median parties at departure", c_depart_parties),
     ]),
+    ("P7 army passes (hostile armies within the vanilla scan radius)", [
+        ("p7.pass_nobattle", "passes without a battle per year", c_pass_nobattle),
+        ("p7.pass_near_nobattle", "passes without a battle, closest approach <= R/4, per year", c_pass_near_nobattle),
+        ("p7.pass_battle_share", "share of passes with a battle", c_pass_battle_share),
+    ]),
 ]
 
 
@@ -808,6 +861,7 @@ EVENTS = {
     "h5.defend_share": lambda v: len(v.armies),
     "h6.owner_react_share": lambda v: sum(1 for e in sieged_episodes(v) if _owner_available(e)),
     "h7.pre_share": lambda v: len(sieged_episodes(v)),
+    "p7.pass_battle_share": lambda v: len(_pass_decided(v)),
 }
 
 
@@ -1012,7 +1066,8 @@ def render(result):
 
 # The rows of the ablation table, fixed before the runs (ticket T-0632): the first two carry the answer.
 ABLATION_METRICS = ("h5.defend_share", "h6.others_react_share", "h6.owner_react_share", "p6.created", "h2.relieved_share",
-                    "h2.core_losses", "h1.owner_changes", "h3.gate_mean", "p5.field_own")
+                    "h2.core_losses", "h1.owner_changes", "h3.gate_mean", "p5.field_own",
+                    "p7.pass_nobattle", "p7.pass_near_nobattle", "p7.pass_battle_share")
 
 
 def variant_of(run):

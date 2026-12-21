@@ -88,7 +88,10 @@ overrides of the vanilla decision models:
   session header (version, git commit, game version, every setting), one line per new or
   changed decision (repeats are only counted), a daily summary with one line per feature
   ("0 today" when it did nothing) and a `[UI]` line per open, close and click in the mod's
-  windows; at most 10 MB per file, two files per session. Switch off "Detailed decision log"
+  windows. An `[Encounter]` line names two armies of realms at war that come within vanilla's
+  search radius for a fight (names, realm, men, army type, role, what each is doing, distance)
+  and later says whether they fought or passed each other; the daily summary counts both. This
+  only observes, it changes nothing in the game. At most 10 MB per file, two files per session. Switch off "Detailed decision log"
   under Diagnostics for the compact log (outcomes, changes, weekly summaries and errors);
   "Write a decision log" off writes no file at all.
 

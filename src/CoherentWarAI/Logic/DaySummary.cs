@@ -198,9 +198,12 @@ namespace CoherentWarAI.Logic
         public const string Garrisons = "garrisons";
         public const string ScoutSkill = "scoutskill";
         public const string WarMessages = "warmessages";
+        public const string Encounters = "encounters";
 
         // Counter names; one namespace per summary, so shared names are fine.
         public const string Overkill = "overkill";
+        public const string Passed = "passed";
+        public const string Fought = "fought";
         public const string Floor = "floor";
         public const string FrontOn = "frontOn";
         public const string FrontOff = "frontOff";
@@ -309,7 +312,10 @@ namespace CoherentWarAI.Logic
             // "decisions" here counts announcements considered before the repeat/strength/grace check.
             new DayFeature(WarMessages, "war messages (announcements considered)", "EnableWarMessages", false,
                 new DayResult(SightingsShown, "sightings shown"), new DayResult(SiegesShown, "sieges shown"),
-                new DayResult(HeldBack, "held back (repeat, too weak or grace)"))
+                new DayResult(HeldBack, "held back (repeat, too weak or grace)")),
+            // Log only, guarded by the log itself; "decisions" counts encounters of enemy armies that began (T-0632).
+            new DayFeature(Encounters, "enemy armies within search radius (decisions = encounters begun)", "EnableLogging", false,
+                new DayResult(Passed, "passed without battle"), new DayResult(Fought, "fought"))
         };
 
         /// <summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CoherentWarAI.Logic;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.MapEvents;
 using TaleWorlds.CampaignSystem.Party;
@@ -208,6 +209,144 @@ namespace CoherentWarAI.Scenarios
                         }
                     });
                 }
+            }
+        }
+
+        // ================================================================================= army passes
+
+        // Two armies of kingdoms at war whose leaders come within the vanilla scan radius of
+        // AiEngagePartyBehavior (NeededMaximumLandDistanceForEncounteringMobileParty * 45): vanilla lets an army
+        // leader that is not a defender army skip that scan, so such armies can pass without a fight.
+        // The episode logic is engine-free (ArmyEncounterTracker); this part only samples and writes the line.
+
+        private ArmyEncounterTracker _passes;
+        private Dictionary<string, Kingdom> _passKingdoms;
+
+        private void HourlyArmyPasses()
+        {
+            if (_passes == null)
+            {
+                _passKingdoms = new Dictionary<string, Kingdom>();
+                _passes = new ArmyEncounterTracker((a, b) =>
+                {
+                    Kingdom ka, kb;
+                    return _passKingdoms.TryGetValue(a, out ka) && _passKingdoms.TryGetValue(b, out kb) && ka.IsAtWarWith(kb);
+                });
+                // Marks the log as measuring passes, so the analyzer tells "no passes" from "not measured".
+                Emit(new Ln("army-pass-on").F("day", DayNow()));
+            }
+
+            var samples = new List<ArmyEncounterSample>();
+            var leaders = new List<Army>();
+            _passKingdoms.Clear();
+            foreach (Kingdom k in Kingdom.All)
+            {
+                if (k.IsEliminated)
+                {
+                    continue;
+                }
+
+                _passKingdoms[k.StringId] = k;
+                foreach (Army a in k.Armies)
+                {
+                    MobileParty leader = a.LeaderParty;
+                    if (leader == null)
+                    {
+                        continue;
+                    }
+
+                    samples.Add(new ArmyEncounterSample
+                    {
+                        Id = RecOf(a).Id, Kingdom = k.StringId, X = leader.Position.X, Y = leader.Position.Y,
+                        ArmyType = a.ArmyType.ToString(), Behavior = leader.DefaultBehavior.ToString(), Men = a.TotalManCount,
+                        Sheltered = (leader.CurrentSettlement != null && leader.CurrentSettlement.IsFortification) || leader.IsCurrentlyAtSea
+                    });
+                    leaders.Add(a);
+                }
+            }
+
+            float radius = Campaign.Current.Models.EncounterModel.NeededMaximumLandDistanceForEncounteringMobileParty * 45f;
+            MarkRunningPassBattles(leaders);
+            EmitPasses(_passes.Update(HoursNow(), samples, radius));
+            MarkRunningPassBattles(leaders);
+        }
+
+        /// <summary>Marks battles that run now (before the update for episodes that end this hour, after it for new ones).</summary>
+        private void MarkRunningPassBattles(List<Army> leaders)
+        {
+            if (_passes.OpenCount == 0)
+            {
+                return;
+            }
+
+            var seen = new HashSet<MapEvent>();
+            foreach (Army a in leaders)
+            {
+                foreach (MobileParty p in a.Parties)
+                {
+                    if (p != null && p.MapEvent != null && seen.Add(p.MapEvent))
+                    {
+                        MarkPassBattle(p.MapEvent, null, null);
+                    }
+                }
+            }
+        }
+
+        /// <summary>A map event with a party of one army on one side and a party of another on the other side marks their open pass.</summary>
+        private void MarkPassBattle(MapEvent mapEvent, PartyBase attacker, PartyBase defender)
+        {
+            if (_passes == null || _passes.OpenCount == 0 || mapEvent == null)
+            {
+                return;
+            }
+
+            var sides = new[] { new HashSet<string>(), new HashSet<string>() };
+            for (int side = 0; side < 2; side++)
+            {
+                BattleSideEnum which = side == 0 ? BattleSideEnum.Attacker : BattleSideEnum.Defender;
+                foreach (MapEventParty mp in mapEvent.GetMapEventSide(which).Parties)
+                {
+                    AddArmyId(sides[side], mp.Party);
+                }
+
+                AddArmyId(sides[side], side == 0 ? attacker : defender);
+            }
+
+            foreach (string x in sides[0])
+            {
+                foreach (string y in sides[1])
+                {
+                    _passes.MarkBattle(x, y);
+                }
+            }
+        }
+
+        private void AddArmyId(HashSet<string> into, PartyBase party)
+        {
+            Army army = party == null || party.MobileParty == null ? null : party.MobileParty.Army;
+            if (army != null)
+            {
+                into.Add(RecOf(army).Id);
+            }
+        }
+
+        private void EmitPasses(List<ArmyEncounter> episodes)
+        {
+            foreach (ArmyEncounter e in episodes)
+            {
+                Emit(new Ln("army-pass").F("day", e.StartHour / 24.0 - _t0Days).S("ka", e.KingdomA).S("kb", e.KingdomB)
+                    .S("ida", e.IdA).S("idb", e.IdB).S("type_a", e.TypeA.ToLowerInvariant()).S("type_b", e.TypeB.ToLowerInvariant())
+                    .S("beh_a", e.BehaviorA).S("beh_b", e.BehaviorB).I("men_a", e.MenA).I("men_b", e.MenB)
+                    .F("min", e.MinDistance, "F1").F("r", e.Radius, "F1").S("r_kind", "land").F("hours", e.DurationHours, "F0")
+                    .B("battle", e.Battle).B("open", e.Open).S("end", e.End));
+            }
+        }
+
+        private void FlushArmyPasses()
+        {
+            if (_passes != null)
+            {
+                EmitPasses(_passes.Flush(HoursNow()));
             }
         }
 

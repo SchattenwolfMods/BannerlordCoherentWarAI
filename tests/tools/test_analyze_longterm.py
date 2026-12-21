@@ -226,6 +226,42 @@ class CliTests(unittest.TestCase):
             self.assertEqual(AL.main(args + ["--on-variant", "noposture", "--off-variant", "on"]), 0)
 
 
+class ArmyPassTests(unittest.TestCase):
+    @staticmethod
+    def passes(day_total=365):
+        def p(day, minimum, battle, ka="a", end="sep"):
+            return L("army-pass", day=day, ka=ka, kb="b", ida="x@1", idb="y@1", min=minimum, r="100.0", r_kind="land",
+                     hours=20, battle=battle, open=1 if end == "open" else 0, end=end)
+        # gone, peace and run end without a battle are no passes; a battle counts whatever ended the episode
+        return [L("army-pass-on", day=0), p(10, "20.0", 0), p(20, "25.0", 0), p(30, "80.0", 0), p(40, "10.0", 1),
+                p(50, "1.0", 0, end="gone"), p(60, "1.0", 0, end="peace"), p(70, "1.0", 0, end="open"),
+                p(400, "5.0", 0), L("total", day=day_total)]
+
+    def test_counts_per_year_near_and_share(self):
+        v = AL.Run("x", self.passes()).build(365).view()
+        self.assertAlmostEqual(AL.c_pass_nobattle(v), 3 * AL.YEAR / 365)
+        self.assertAlmostEqual(AL.c_pass_near_nobattle(v), 2 * AL.YEAR / 365)  # min <= R/4 = 25: 20 and 25
+        self.assertAlmostEqual(AL.c_pass_battle_share(v), 0.25)  # the pass on day 400 lies beyond the span
+
+    def test_no_passes_give_no_share(self):
+        v = AL.Run("x", [L("army-pass-on", day=0), L("total", day=100)]).build().view()
+        self.assertIsNone(AL.c_pass_battle_share(v))
+        self.assertEqual(AL.c_pass_nobattle(v), 0)
+
+    def test_a_log_without_the_marker_is_not_measured(self):
+        v = AL.Run("x", [L("total", day=100)]).build().view()
+        self.assertIsNone(AL.c_pass_nobattle(v))
+        self.assertIsNone(AL.c_pass_near_nobattle(v))
+        self.assertIsNone(AL.c_pass_battle_share(v))
+
+    def test_metrics_are_declared_and_in_the_ablation(self):
+        self.assertEqual(AL.direction_of("p7.pass_nobattle"), "lower")
+        self.assertEqual(AL.direction_of("p7.pass_near_nobattle"), "lower")
+        self.assertEqual(AL.direction_of("p7.pass_battle_share"), "higher")
+        for m in ("p7.pass_nobattle", "p7.pass_near_nobattle", "p7.pass_battle_share"):
+            self.assertIn(m, AL.ABLATION_METRICS)
+
+
 class AblationTests(unittest.TestCase):
     @staticmethod
     def run_of(variant, losses):

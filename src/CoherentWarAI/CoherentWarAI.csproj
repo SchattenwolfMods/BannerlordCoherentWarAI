@@ -124,6 +124,7 @@
     <Compile Include="UI\UnknownSettlementMarkerView.cs" />
     <Compile Include="UI\UnknownMarkersVM.cs" />
     <Compile Include="Behaviors\OutcomeLogBehavior.cs" />
+    <Compile Include="Behaviors\EncounterLogBehavior.cs" />
     <Compile Include="Logic\BanditHuntPlanner.cs" />
     <Compile Include="Behaviors\SettingsSyncBehavior.cs" />
     <Compile Include="Settings\CoherentWarAIMcmSettings.cs" />
@@ -154,6 +155,8 @@
     <Compile Include="Logic\SettingsSnapshot.cs" />
     <Compile Include="Logic\DaySummary.cs" />
     <Compile Include="Logic\LogFigures.cs" />
+    <Compile Include="Logic\ArmyEncounterTracker.cs" />
+    <Compile Include="Logic\ArmyEncounterText.cs" />
     <Compile Include="Behaviors\DaySummaryBehavior.cs" />
     <Compile Include="Models\CoherentArmyManagementModel.cs" />
     <Compile Include="Diagnostics\ErrorOnceGate.cs" />

@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- Army encounter log (T-0632, log only): when two armies of realms at war come within vanilla's
+  search radius for a fight (land encounter distance x 45), the detailed log names both (realm,
+  men, army type, role, what each is doing, distance) and says when neither is a defender army,
+  because vanilla then lets neither look for a fight. When they part, the log says whether they
+  fought or passed without battle (closest distance, hours), and the daily summary counts
+  encounters, passes and battles. Armies inside a fortification or at sea start no encounter,
+  since vanilla's land search does not reach them; an army that vanishes or a peace ends an
+  encounter without counting it as a pass. Nothing in the game changes.
+
 ### Changed
 
 - "Lords defend by default" (`EnableDefensivePosture`) is now off by default (T-0632). In

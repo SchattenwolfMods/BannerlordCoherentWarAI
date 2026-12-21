@@ -30,6 +30,7 @@ namespace CoherentWarAI.Scenarios
 
             // Typed lookups, so renaming or removing a behavior breaks this build.
             CheckBehavior(ctx, "behavior.OutcomeLog", campaign.GetCampaignBehavior<OutcomeLogBehavior>());
+            CheckBehavior(ctx, "behavior.EncounterLog", campaign.GetCampaignBehavior<EncounterLogBehavior>());
             CheckBehavior(ctx, "behavior.BanditHunt", campaign.GetCampaignBehavior<BanditHuntBehavior>());
             CheckBehavior(ctx, "behavior.SightingNetwork", campaign.GetCampaignBehavior<SightingNetworkBehavior>());
             CheckBehavior(ctx, "behavior.Command", campaign.GetCampaignBehavior<CommandBehavior>());

@@ -121,7 +121,7 @@ namespace CoherentWarAI.Tests
         // Every switch is either reported in the daily summary or named here with the reason.
         private static readonly Dictionary<string, string> NotInTheDaySummary = new Dictionary<string, string>
         {
-            { "EnableLogging", "switches the log itself off; there is no summary without it" }
+            // EnableLogging guards the army encounter line (log only), so no switch is excluded at the moment.
         };
 
         [Fact]
