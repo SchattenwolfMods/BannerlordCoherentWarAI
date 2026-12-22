@@ -121,6 +121,8 @@
     <Compile Include="HealthScenario.cs" />
     <Compile Include="LongTermRecorder.Armies.cs" />
     <Compile Include="LongTermRecorder.cs" />
+    <Compile Include="LongTermRecorder.Recovery.cs" />
+    <Compile Include="PartyRecoveryTracker.cs" />
     <Compile Include="LongTermScenario.cs" />
     <Compile Include="LongTermVariants.cs" />
     <Compile Include="NavalCrashGuardScenario.cs" />

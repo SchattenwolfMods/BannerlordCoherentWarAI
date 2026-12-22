@@ -22,7 +22,8 @@ namespace CoherentWarAI.Scenarios
     /// harness context's Log. Every listener catches its own exceptions (<see cref="Guard"/>), counts
     /// them and the scenario reports the count in a check at the end. This part holds the map, owner
     /// changes, sieges, battles, wars and the monthly summaries; armies, threat episodes, lord
-    /// whereabouts and the drill economy are in LongTermRecorder.Armies.cs.
+    /// whereabouts and the drill economy are in LongTermRecorder.Armies.cs, party recovery after lost
+    /// battles in LongTermRecorder.Recovery.cs.
     /// </summary>
     internal sealed partial class LongTermRecorder
     {
@@ -440,10 +441,18 @@ namespace CoherentWarAI.Scenarios
                 siege => Guard("siege-start", () => OnSiegeStarted(siege)));
             CampaignEvents.OnSiegeEventEndedEvent.AddNonSerializedListener(this,
                 siege => Guard("siege-end", () => OnSiegeEnded(siege)));
-            CampaignEvents.MapEventStarted.AddNonSerializedListener(this,
-                (mapEvent, attacker, defender) => Guard("map-event-start", () => OnMapEventStarted(mapEvent, attacker, defender)));
-            CampaignEvents.MapEventEnded.AddNonSerializedListener(this,
-                mapEvent => Guard("battle", () => OnMapEventEnded(mapEvent)));
+            CampaignEvents.MapEventStarted.AddNonSerializedListener(this, (mapEvent, attacker, defender) =>
+            {
+                Guard("map-event-start", () => OnMapEventStarted(mapEvent, attacker, defender));
+                Guard("party-snapshot", () => SnapshotMapEvent(mapEvent));
+            });
+            CampaignEvents.OnPartyAddedToMapEventEvent.AddNonSerializedListener(this,
+                party => Guard("party-join", () => SnapshotParty(party?.MapEvent, party)));
+            CampaignEvents.MapEventEnded.AddNonSerializedListener(this, mapEvent =>
+            {
+                Guard("battle", () => OnMapEventEnded(mapEvent));
+                Guard("party-loss", () => OnPartyLosses(mapEvent));
+            });
             CampaignEvents.ArmyCreated.AddNonSerializedListener(this,
                 army => Guard("army-created", () => OnArmyCreated(army)));
             CampaignEvents.ArmyDispersed.AddNonSerializedListener(this,
@@ -465,10 +474,12 @@ namespace CoherentWarAI.Scenarios
             CampaignEvents.OnSiegeEventEndedEvent.ClearListeners(this);
             CampaignEvents.MapEventStarted.ClearListeners(this);
             CampaignEvents.MapEventEnded.ClearListeners(this);
+            CampaignEvents.OnPartyAddedToMapEventEvent.ClearListeners(this);
             CampaignEvents.ArmyCreated.ClearListeners(this);
             CampaignEvents.ArmyDispersed.ClearListeners(this);
             CampaignEvents.WarDeclared.ClearListeners(this);
             CampaignEvents.MakePeace.ClearListeners(this);
+            Guard("finish-recovery", FlushRecovery);
             Guard("finish", () =>
             {
                 if (_started)
@@ -788,6 +799,7 @@ namespace CoherentWarAI.Scenarios
             // One guard per stage: an exception in one must not cost the others their data.
             Guard("hourly-ended", () => FinishEndedSieges(false));
             Guard("hourly-relief", CheckReliefHourly);
+            Guard("hourly-snapshots", HourlySnapshots);
             Guard("hourly-armies", HourlyArmies);
             Guard("hourly-army-passes", HourlyArmyPasses);
             Guard("hourly-threats", HourlyThreats);
@@ -799,6 +811,7 @@ namespace CoherentWarAI.Scenarios
             Guard("daily-whereabouts", DailyWhereabouts);
             Guard("daily-drill", DailyDrill);
             Guard("daily-armies", DailyArmies);
+            Guard("daily-recovery", DailyRecovery);
             if (DailyTicks % MonthDays == 0)
             {
                 Guard("month-gateways", ComputeGateways);

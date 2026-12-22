@@ -65,6 +65,7 @@
     <Compile Include="..\..\src\CoherentWarAI\Settings\CoherentWarAISettings.cs" Link="Settings\CoherentWarAISettings.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Diagnostics\ErrorOnceGate.cs" Link="Diagnostics\ErrorOnceGate.cs" />
     <Compile Include="..\InGame\CoherentWarAI.Scenarios\LongTermVariants.cs" Link="Scenarios\LongTermVariants.cs" />
+    <Compile Include="..\InGame\CoherentWarAI.Scenarios\PartyRecoveryTracker.cs" Link="Scenarios\PartyRecoveryTracker.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ArmyEncounterTracker.cs" Link="Logic\ArmyEncounterTracker.cs" />
     <Compile Include="..\..\src\CoherentWarAI\Logic\ArmyEncounterText.cs" Link="Logic\ArmyEncounterText.cs" />
   </ItemGroup>

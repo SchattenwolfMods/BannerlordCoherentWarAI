@@ -262,6 +262,59 @@ class ArmyPassTests(unittest.TestCase):
             self.assertIn(m, AL.ABLATION_METRICS)
 
 
+class RecoveryTests(unittest.TestCase):
+    def rec(self, day, days, strength, full, reason="-"):
+        return L("recovery", day=day, hero="h", status="recovered" if full >= 0 else "censored", reason=reason,
+                 strength_days=strength, full_days=full, days=days, losses=1)
+
+    def lines(self):
+        return [
+            L("party-loss", day=10, hero="h"),
+            self.rec(40, 30, 10, 30),           # recovered
+            self.rec(200, 190, 100, -1, "run-end"),  # followed long enough, not recovered
+            self.rec(50, 20, -1, -1, "dead"),   # dead before 84 days: not in the shares
+            self.rec(200, 50, 5, -1, "run-end"),     # too young for the shares
+            L("total", day=200, final=1),
+        ]
+
+    def test_shares_count_only_followed_episodes(self):
+        s = AL.recovery_summary([AL.Run("x", self.lines())], 200.0)
+        self.assertEqual((s["episodes"], s["strength_cohort"], s["full_cohort"]), (4, 2, 2))
+        self.assertEqual(s["full_share"], 0.5)
+        self.assertEqual(s["strength_share"], 0.5)
+        # one of the two never got there within 84 days: the middle lies beyond what was observed
+        self.assertEqual(s["full_median"], ">84")
+        self.assertEqual(s["strength_median"], ">84")
+
+    def summary(self, *recs):
+        lines = [L("party-loss", day=10, hero="h")] + list(recs) + [L("total", day=200, final=1)]
+        return AL.recovery_summary([AL.Run("x", lines)], 200.0)
+
+    def test_median_counts_the_unreached_as_longer(self):
+        fast = self.rec(30, 20, 5, 20)
+        never = self.rec(200, 190, -1, -1, "run-end")
+        s = self.summary(fast, never, never)
+        self.assertEqual((s["strength_median"], s["full_median"]), (">84", ">84"))
+        s = self.summary(fast, fast, never)
+        self.assertEqual((s["strength_median"], s["full_median"]), (5, 20))
+        self.assertIn(">84", "".join(AL.render_recovery({"on": self.summary(never)})))
+
+    def test_a_hero_who_died_after_reaching_strength_counts_for_strength_only(self):
+        s = self.summary(self.rec(40, 30, 10, -1, "dead"))
+        self.assertEqual((s["strength_cohort"], s["strength_share"], s["strength_median"]), (1, 1.0, 10))
+        self.assertEqual((s["full_cohort"], s["full_share"], s["full_median"]), (0, None, None))
+
+    def test_a_shorter_span_cuts_later_milestones(self):
+        s = AL.recovery_summary([AL.Run("x", self.lines())], 100.0)
+        self.assertEqual(s["strength_share"], 0.5)  # the milestone reached on day 110 is outside too
+        self.assertEqual(s["episodes"], 3)  # the episode begun on day 150 is outside
+
+    def test_without_final_lines_or_losses_it_is_not_measured(self):
+        for lines in (self.lines()[:-1], self.lines()[1:]):
+            s = AL.recovery_summary([AL.Run("x", lines)], 200.0)
+            self.assertEqual((s["runs_measured"], s["episodes"]), (0, None))
+
+
 class AblationTests(unittest.TestCase):
     @staticmethod
     def run_of(variant, losses):

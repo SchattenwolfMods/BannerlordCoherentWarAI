@@ -948,6 +948,68 @@ def spread_text(values):
 
 # -------------------------------------------------------------------------------------------------- driver
 
+# ------------------------------------------------------------------------------------- recovery after a lost battle
+
+RECOVERY_DAYS = 84.0
+
+
+def recovery_episodes(run, upto):
+    """Episodes begun up to day `upto`, cut there. None = not measured: no 'party-loss' lines (older recorder), or
+    no final total, so the still open episodes were never written and only the recovered ones would count."""
+    if not run.events.get("party-loss") or not any(t.get("final") == "1" for t in run.events.get("total", [])):
+        return None
+    out = []
+    for item in run.events.get("recovery", []):
+        day, days = num(item, "day", 0.0), num(item, "days", 0.0)
+        start = day - days
+        if start > upto:
+            continue
+        rec = {"start": start, "dead": item.get("reason") == "dead" and day <= upto}
+        for key in ("strength_days", "full_days"):
+            value = num(item, key, -1.0)
+            rec[key] = value if value >= 0 and start + value <= upto else None
+        rec["days"] = min(days, upto - start)
+        out.append(rec)
+    return out
+
+
+def recovery_summary(runs, upto):
+    """The runs of one variant, pooled. One cohort per milestone: the episodes that could be followed for
+    RECOVERY_DAYS. Share and median are taken over that cohort; a milestone not reached within RECOVERY_DAYS
+    counts as longer, and a median that falls there is the text '>84'."""
+    measured = [e for e in (recovery_episodes(r, upto) for r in runs) if e is not None]
+    episodes = [e for run in measured for e in run]
+    out = {"runs_measured": len(measured), "episodes": len(episodes) if measured else None}
+    for name, key in (("strength", "strength_days"), ("full", "full_days")):
+        # A hero who died young without the milestone says nothing about it; one who reached it first does.
+        cohort = [e for e in episodes if e["start"] <= upto - RECOVERY_DAYS
+                  and not (e["dead"] and e[key] is None and e["days"] < RECOVERY_DAYS)]
+        days = [e[key] if e[key] is not None and e[key] <= RECOVERY_DAYS else math.inf for e in cohort]
+        middle = median(days)
+        out[name + "_cohort"] = len(cohort)
+        out[name + "_share"] = share(sum(1 for d in days if d <= RECOVERY_DAYS), len(days))
+        out[name + "_median"] = f">{RECOVERY_DAYS:.0f}" if middle == math.inf else middle
+    return out
+
+
+def render_recovery(summaries):
+    def cell(value):
+        return value if isinstance(value, str) else fmt(value)
+
+    out = ["", "## Recovery after a lost battle (lord parties)", "",
+           "Shares and medians: only the counted episodes (begun at least 84 days before the end; heroes who died "
+           "before both 84 days and the milestone left out). '>84' = the median episode did not get there within 84 days.",
+           "",
+           "| variant | runs measured | episodes | counted for 80 % strength | 80 % strength within 84 days | "
+           "median days to 80 % strength | counted for recovery | recovered within 84 days | median days to recovery |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    for name, s in summaries.items():
+        out.append(f"| {name} | {s['runs_measured']} | {cell(s['episodes'])} | {s['strength_cohort']} | "
+                   f"{cell(s['strength_share'])} | {cell(s['strength_median'])} | {s['full_cohort']} | "
+                   f"{cell(s['full_share'])} | {cell(s['full_median'])} |")
+    return out
+
+
 def analyze(on_runs, off_runs, gate=0.20, seed=12345):
     CONFIG["gate"] = gate
     CONFIG["seed"] = seed
@@ -1000,6 +1062,7 @@ def analyze(on_runs, off_runs, gate=0.20, seed=12345):
             rows.append(row)
         result["hypotheses"].append({"title": title, "rows": rows})
     result["flips"] = {"on": flip_lists(on_built), "off": flip_lists(off_built)}
+    result["recovery"] = {"on": recovery_summary(on_runs, common), "off": recovery_summary(off_runs, common)}
     return result
 
 
@@ -1053,6 +1116,7 @@ def render(result):
                 out.append(f"| {r['label']} | {r['direction']} | {spread_text(r['on'])} | {spread_text(r['off'])} | "
                            f"{fmt(r['diff'])} | {('[' + fmt(ci[0]) + ', ' + fmt(ci[1]) + ']') if ci else '-'} | "
                            f"{r['samples_on']}/{r['samples_off']} | {r['verdict']} |")
+    out += render_recovery(result["recovery"])
     for side in ("on", "off"):
         out.append("")
         out.append(f"## Flip history ({side}): fiefs with 2+ owner changes")
@@ -1106,6 +1170,7 @@ def analyze_ablation(runs, gate=0.20):
     order = ["off"] + sorted(v for v in groups if v.startswith("only-")) \
         + sorted(v for v in groups if v not in ("on", "off") and not v.startswith("only-")) + ["on"]
     result = {"common_span_days": common, "gate_threshold": gate, "runs": {v: len(groups[v]) for v in order}, "metrics": []}
+    result["recovery"] = {v: recovery_summary([b.run for b in groups[v]], common) for v in order}
     for metric_id in ABLATION_METRICS:
         label, fn = labels[metric_id]
         values = {v: [fn(b.view()) for b in groups[v]] for v in order}
@@ -1150,6 +1215,7 @@ def render_ablation(result):
                 out.append(f"| {r['variant']} | {text} | {r['base']} | {part} | {clear} |")
             else:
                 out.append(f"| **{r['variant']}** | {text} | | | |")
+    out += render_recovery(result["recovery"])
     return "\n".join(out) + "\n"
 
 
