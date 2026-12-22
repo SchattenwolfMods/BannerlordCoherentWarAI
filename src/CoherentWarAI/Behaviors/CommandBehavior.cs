@@ -277,6 +277,20 @@ namespace CoherentWarAI.Behaviors
             _offenseHolders = new Dictionary<Kingdom, HashSet<Hero>>();
         }
 
+        /// <summary>
+        /// Drops the static per-campaign state at game end, so a finished campaign is not kept
+        /// alive (T-0183). No holds are released: that campaign's parties are gone.
+        /// </summary>
+        internal static void ResetCampaignState()
+        {
+            _delegations = new Dictionary<Kingdom, DelegationTable>();
+            _orders = new Dictionary<DomainKey<Hero>, Order>();
+            _ordersByParty = new Dictionary<DomainKey<MobileParty>, Order>();
+            _writtenParties = new Dictionary<DomainKey<Hero>, MobileParty>();
+            _offenseHolders = new Dictionary<Kingdom, HashSet<Hero>>();
+            _challengers = new Dictionary<Kingdom, Dictionary<Domain, ChallengerStreak>>();
+        }
+
         public override void RegisterEvents()
         {
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);

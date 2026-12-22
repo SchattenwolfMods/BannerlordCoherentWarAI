@@ -56,6 +56,13 @@ namespace CoherentWarAI.Behaviors
 
 
 
+        /// <summary>Drops the static per-campaign state at game end (T-0183).</summary>
+        internal static void ResetCampaignState()
+        {
+            _committed = new Dictionary<Settlement, Dictionary<IFaction, float>>();
+            _primaryEnemies = new Dictionary<IFaction, IFaction>();
+        }
+
         public override void RegisterEvents()
         {
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, OnHourlyTick);

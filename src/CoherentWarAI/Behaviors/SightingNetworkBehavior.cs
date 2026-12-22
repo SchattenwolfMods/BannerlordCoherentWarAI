@@ -341,10 +341,18 @@ namespace CoherentWarAI.Behaviors
 
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
+            ResetCampaignState();
+        }
+
+        /// <summary>Drops the static per-campaign state, at session launch and at game end (T-0183).</summary>
+        internal static void ResetCampaignState()
+        {
             Sightings.Clear();
             _reportedThreat = new Dictionary<Settlement, float>();
             _believedDistraction = new Dictionary<IFaction, Dictionary<IFaction, float>>();
             LastObserved.Clear();
+            KnownLatestScratch.Clear();
+            KnownAbsorbedScratch.Clear();
         }
 
         /// <summary>

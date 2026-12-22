@@ -236,6 +236,13 @@ namespace CoherentWarAI.Behaviors
             _recordMergesForTest = record;
         }
 
+        /// <summary>Drops the finished campaign's behavior instance and records at game end (T-0183).</summary>
+        internal static void ResetCampaignState()
+        {
+            _instance = null;
+            ClearTestHooks();
+        }
+
         private static void ClearTestHooks()
         {
             LastMerges.Clear();

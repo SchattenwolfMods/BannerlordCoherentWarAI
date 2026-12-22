@@ -35,8 +35,18 @@ namespace CoherentWarAI
             // Quitting mid-week must not lose what the compact log has collected so far.
             WarAiLog.WriteDigest();
             WarAiLog.Flush();
+            // After the day block and digest above, which still read some of this state.
             WarPostureBehavior.ResetCampaignState();
             BorderDrillBehavior.ResetCampaignState();
+            CommandBehavior.ResetCampaignState();
+            SightingNetworkBehavior.ResetCampaignState();
+            WarCoordinatorBehavior.ResetCampaignState();
+            GuardPatrolBehavior.ResetCampaignState();
+            ChokepointMapBehavior.ResetCampaignState();
+            MapMarkerBehavior.ResetCampaignState();
+            CoherentPartyWageModel.ResetCampaignState();
+            WarAiStats.ResetForNewCampaign();
+            WarAiStats.ResetContention();
         }
 
         /// <summary>Runs before the main menu, so before the player can change and save the options.</summary>
@@ -53,6 +63,7 @@ namespace CoherentWarAI
             DefensePanelLauncher.Tick();
             WarSituationLauncher.Tick();
             WarSituationMapView.EnsureRegistered(dt);
+            MapMarkerBehavior.EnsureRegistered(dt);
         }
 
         protected override void InitializeGameStarter(Game game, IGameStarter gameStarterObject)

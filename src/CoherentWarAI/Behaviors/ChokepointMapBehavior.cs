@@ -43,6 +43,14 @@ namespace CoherentWarAI.Behaviors
             return GatewayScores.TryGetValue(settlement, out float score) ? score : 0f;
         }
 
+        /// <summary>Drops the scores and the adjacency cache at game end (T-0183).</summary>
+        internal static void ResetCampaignState()
+        {
+            GatewayScores = new Dictionary<Settlement, float>();
+            HasComputedScores = false;
+            Models.SettlementNeighbors.Clear();
+        }
+
         public override void RegisterEvents()
         {
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);

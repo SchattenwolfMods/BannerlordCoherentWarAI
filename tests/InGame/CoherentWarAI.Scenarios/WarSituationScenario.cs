@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
+using CoherentWarAI.Behaviors;
 using CoherentWarAI.Settings;
 using CoherentWarAI.UI.WarSituation;
 using TaleWorlds.CampaignSystem;
@@ -72,6 +73,15 @@ namespace CoherentWarAI.Scenarios
                 10, "WarSituationMapView attached to the map screen");
             bool viewRegistered = IsMapViewRegistered();
             ctx.Check("setup.map-view", viewRegistered, "WarSituationMapView is registered on the map screen", viewRegistered.ToString());
+
+            // The marker overlay is attached the same way, so it must be there without any campaign time passing (T-0615).
+            Stopwatch markerDeadline = Stopwatch.StartNew();
+            yield return ScenarioStep.Until(() => MapMarkerBehavior.IsViewAttached || markerDeadline.Elapsed.TotalSeconds >= 5,
+                10, "UnknownSettlementMarkerView attached to the map screen");
+            bool markerAttached = MapMarkerBehavior.IsViewAttached;
+            // The time mode is reported, not asserted: the run decides whether time already runs here.
+            ctx.Check("setup.marker-view", markerAttached, "marker overlay is attached to the map screen",
+                markerAttached + ", time " + Campaign.Current.TimeControlMode);
 
             bool joined = false;
             string refusal = null;

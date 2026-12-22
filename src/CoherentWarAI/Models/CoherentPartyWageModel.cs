@@ -28,6 +28,12 @@ namespace CoherentWarAI.Models
         /// <summary>The wage model registered last in the running campaign (null before it exists).</summary>
         internal static CoherentPartyWageModel Instance { get; private set; }
 
+        /// <summary>Drops the finished campaign's model and its base chain at game end (T-0183).</summary>
+        internal static void ResetCampaignState()
+        {
+            Instance = null;
+        }
+
         public CoherentPartyWageModel()
         {
             Instance = this;

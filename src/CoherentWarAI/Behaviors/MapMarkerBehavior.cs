@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CoherentWarAI.Diagnostics;
 using CoherentWarAI.Models;
@@ -34,12 +35,11 @@ namespace CoherentWarAI.Behaviors
         /// <summary>Settlements marked right now. Empty when the feature is off or nothing qualifies.</summary>
         public static HashSet<Settlement> MarkedSettlements { get; private set; } = new HashSet<Settlement>();
 
-        private float _sinceLastMapViewCheck;
+        private static float _sinceLastMapViewCheck;
         private int _lastHiddenCount = -1;
 
         public override void RegisterEvents()
         {
-            CampaignEvents.TickEvent.AddNonSerializedListener(this, OnTick);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, OnHourlyTick);
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
         }
@@ -51,8 +51,7 @@ namespace CoherentWarAI.Behaviors
 
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
-            MarkedSettlements = new HashSet<Settlement>();
-            _sinceLastMapViewCheck = 0f;
+            ResetCampaignState();
             _lastHiddenCount = -1;
             Recompute();
         }
@@ -62,13 +61,22 @@ namespace CoherentWarAI.Behaviors
             Recompute();
         }
 
+        /// <summary>Whether the current map screen carries the overlay (read by the in-game test).</summary>
+        public static bool IsViewAttached => MapScreen.Instance?.GetMapView<UnknownSettlementMarkerView>() != null;
+
+        /// <summary>Drops the marked settlements at game end (T-0183).</summary>
+        internal static void ResetCampaignState()
+        {
+            MarkedSettlements = new HashSet<Settlement>();
+        }
+
         /// <summary>
-        /// Adds the marker overlay back whenever the map screen exists but does
-        /// not have one - covering both the first time it appears and every time
-        /// it is rebuilt. Cheap: throttled to once a second, and does nothing
-        /// once the view is already attached.
+        /// Adds the marker overlay back whenever the map screen exists but does not have
+        /// one - the first time it appears and every time it is rebuilt. Driven by the
+        /// application tick, not the campaign tick: that one stops while time is stopped,
+        /// and a freshly loaded save starts paused (T-0615). Throttled to once a second.
         /// </summary>
-        private void OnTick(float dt)
+        public static void EnsureRegistered(float dt)
         {
             _sinceLastMapViewCheck += dt;
             if (_sinceLastMapViewCheck < MapViewCheckIntervalSeconds)
@@ -76,11 +84,22 @@ namespace CoherentWarAI.Behaviors
                 return;
             }
             _sinceLastMapViewCheck = 0f;
-
-            MapScreen screen = MapScreen.Instance;
-            if (screen != null && screen.GetMapView<UnknownSettlementMarkerView>() == null)
+            try
             {
-                screen.AddMapView<UnknownSettlementMarkerView>();
+                MapScreen screen = MapScreen.Instance;
+                if (Campaign.Current == null || screen == null || !screen.IsReady)
+                {
+                    return;
+                }
+                if (screen.GetMapView<UnknownSettlementMarkerView>() == null)
+                {
+                    screen.AddMapView<UnknownSettlementMarkerView>();
+                    WarAiLog.Write("MapMarker", "marker overlay attached to the map screen");
+                }
+            }
+            catch (Exception exception)
+            {
+                WarAiLog.ErrorOnce("MapMarker.Register", exception);
             }
         }
 
